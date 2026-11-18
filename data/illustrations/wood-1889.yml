@@ -1,0 +1,10 @@
+title: Illustrations in Over the Range
+guide: wood-1889        # covers every item below
+items:
+  - title: Over the Range
+    file: engravings/wood-1889/000-over-the-range.webp
+    page: frontispiece
+  - title: Bird's-Eye View of Denver
+    file: engravings/wood-1889/006-birds-eye-denver.webp
+    page: 6
+    place: denver-co
