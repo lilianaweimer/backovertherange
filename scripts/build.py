@@ -331,7 +331,29 @@ def problems_for(path):
     return any(x.startswith(f"{path.relative_to(ROOT)}:") for x in problems)
 
 
-LONG_PASSAGE = 700  # characters; longer passages without an excerpt fold after the first paragraph
+PREVIEW_WORDS = 60  # a long passage without an excerpt: shows about this many words, then folds
+SENTENCE_END = re.compile(r"(?:(?<=[.!?])|(?<=[.!?][\"”’)]))\s+")
+
+
+def auto_excerpt(body):
+    """The preview of a long passage: whole sentences up to about PREVIEW_WORDS words from its
+    first paragraph. Returns '' when the passage is short enough to show in full."""
+    if len(body.split()) <= PREVIEW_WORDS * 1.5:
+        return ""
+    first = re.split(r"\n\s*\n", body.strip())[0]
+    first = " ".join(first.split())  # rejoin the wrapped lines
+    out, words = [], 0
+    for sentence in SENTENCE_END.split(first):
+        n = len(sentence.split())
+        # Stop before going over, unless that would leave a very short preview.
+        if out and words + n > PREVIEW_WORDS and (words >= PREVIEW_WORDS / 2 or words + n > PREVIEW_WORDS * 1.5):
+            break
+        out.append(sentence)
+        words += n
+    text = " ".join(out)
+    if len(text.split()) > PREVIEW_WORDS * 1.5:  # one very long sentence: cut it mid-way
+        text = " ".join(text.split()[:PREVIEW_WORDS]) + "…"
+    return text
 
 
 def first_page(page):
@@ -383,11 +405,9 @@ def load_entries(guides, places):
         if excerpt:
             excerpt_html = to_html(excerpt)
         else:
-            # No excerpt written: a long passage shows its first paragraph and folds away
+            # No excerpt written: a long passage shows its first few sentences and folds away
             # the rest; a short one shows in full.
-            paras = [b for b in re.split(r"\n\s*\n", body.strip()) if b.strip()] if body else []
-            long = len(body or "") > LONG_PASSAGE
-            excerpt_html = to_html(paras[0]) if long and len(paras) > 1 else ""
+            excerpt_html = to_html(auto_excerpt(body)) if body else ""
         places[pid]["entries"].append({
             "guide": gid,
             "name_in_guide": plain(fields.get("name_in_guide")) or places[pid]["name"],

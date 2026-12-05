@@ -1134,21 +1134,31 @@ img.new {
   body {
     font-size: 17px;
   }
+  /* A more compact header, so the map and search show sooner on a phone. */
   .site-head {
-    padding: 14px 16px;
+    padding: 8px 12px 10px;
+    gap: 6px 12px;
   }
   .site-title {
-    font-size: 26px;
+    font-size: 22px;
+  }
+  .tagline {
+    font-size: 15px;
+  }
+  .brand {
+    flex-basis: 200px;
   }
   .header-gif {
-    height: 52px;
+    height: 40px;
+    margin-right: -6px;
   }
   .main-nav {
-    gap: 4px;
-    font-size: 14px;
+    gap: 3px;
+    font-size: 13px;
   }
   .main-nav a {
-    padding: 6px 9px;
+    padding: 4px 7px;
+    border-width: 2px;
   }
   .map-page {
     flex-direction: column-reverse;
@@ -1201,6 +1211,50 @@ img.new {
   .table {
     display: block;
     overflow-x: auto;
+  }
+  /* Places: one stacked row per place instead of four columns. */
+  #places-table,
+  #places-table tbody,
+  #places-table tr,
+  #places-table td {
+    display: block;
+  }
+  #places-table thead {
+    display: none;
+  }
+  #places-table tr {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  #places-table td {
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+    color: var(--ink-mute);
+  }
+  #places-table td:first-child {
+    font-size: 17px;
+    color: inherit;
+  }
+  #places-table td:nth-child(2):not(:empty)::after {
+    content: " ·";
+  }
+  #places-table td:nth-child(3)::after {
+    content: " · ";
+  }
+  #places-table td:nth-child(2),
+  #places-table td:nth-child(3),
+  #places-table td:nth-child(4) {
+    display: inline;
+  }
+  #places-table .status {
+    font-size: 10px;
+    padding: 0 5px;
+    border-width: 1px;
+    vertical-align: 2px;
+  }
+  #places-table td:nth-child(3) br {
+    display: none;
   }
 }
 
