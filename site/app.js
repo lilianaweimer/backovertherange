@@ -367,9 +367,42 @@ function setUpZoom() {
 
 const underConstruction = (what = "") =>
   `<p class="uc-line"><img src="images/under-construction.gif" alt="Under construction" width="600" height="32">${what ? "<br>" + esc(what) : ""}</p>`;
-// Places added in the last 30 days get a NEW! badge.
+// A place gets a NEW! badge when one of its passages was added in the last 30 days.
+// A new place file on its own, or a name-only mention, doesn't count.
 const NEW_DAYS = 30;
-const isNew = (p) => p.added && (Date.now() - new Date(p.added + "T12:00:00")) / 864e5 <= NEW_DAYS;
+const hasPassage = (e) => e.has_text || !!e.illustration || e.facts.length > 0;
+const isNew = (p) =>
+  p.entries.some(
+    (e) =>
+      hasPassage(e) &&
+      e.added &&
+      (Date.now() - new Date(e.added + "T12:00:00")) / 864e5 <= NEW_DAYS,
+  );
+
+// A guide with no entries yet is shown as coming soon.
+const guideStarted = (gid) => DATA.places.some((p) => p.entries.some((e) => e.guide === gid));
+// How far a guide has been entered: "pp. 9–29", "Complete" or "Not started yet".
+function coverage(g) {
+  if (g.complete) return "Complete";
+  const nums = DATA.places.flatMap((p) =>
+    p.entries
+      .filter((e) => e.guide === g.id)
+      .flatMap((e) => (String(e.page).match(/\d+/g) || []).map(Number)),
+  );
+  if (!nums.length) return guideStarted(g.id) ? "Started" : "Not started yet";
+  const lo = Math.min(...nums),
+    hi = Math.max(...nums);
+  return lo === hi ? `p. ${lo}` : `pp. ${lo}–${hi}`;
+}
+// A link to the scan, opened at the passage's page when the page is a plain number.
+function scanLink(g, page) {
+  if (!g.scan_url) return "";
+  const n = /^\s*\d+/.test(String(page)) ? firstNum(page) : 0;
+  const ia = /archive\.org\/details\//.test(g.scan_url);
+  const url = n && ia ? `${g.scan_url.replace(/\/?$/, "/")}page/${n}/` : g.scan_url;
+  const text = n && ia ? `Page ${n} scan ↗` : "Open book scan ↗";
+  return `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
+}
 const newBadge = (p) =>
   isNew(p) ? ' <img class="new" src="images/new.gif" alt="New" width="31" height="12">' : "";
 
@@ -461,14 +494,27 @@ function fillSelect(id, pairs) {
 }
 
 function setUpFilters() {
+  // Books and kinds with nothing entered yet are listed, greyed out, as coming soon.
+  const kindStarted = (k) => DATA.guides.some((g) => g.kind === k && guideStarted(g.id));
   fillSelect(
     "f-kind",
-    kindsInUse().map((k) => [k, k]),
+    kindsInUse().map((k) => [k, kindStarted(k) ? k : `${k} (coming soon)`]),
   );
   fillSelect(
     "f-guide",
-    DATA.guides.map((g) => [g.id, `${g.short_title} (${g.year})`]),
+    DATA.guides.map((g) => [
+      g.id,
+      `${g.short_title} (${g.year})${guideStarted(g.id) ? "" : " (coming soon)"}`,
+    ]),
   );
+  for (const sel of [$("f-kind"), $("f-guide")])
+    for (const o of sel.options) if (o.text.endsWith("(coming soon)")) o.disabled = true;
+  // Search hints: three real places with a passage, picked at random each visit.
+  const towns = DATA.places.filter((p) => p.category === "town" && p.entries.some(hasPassage));
+  const hints = [];
+  while (towns.length && hints.length < 3)
+    hints.push(towns.splice(Math.floor(Math.random() * towns.length), 1)[0].name);
+  if (hints.length) $("search").placeholder = hints.join(", ") + "…";
   fillSelect("f-status", Object.entries(STATUS_LABELS));
   fillSelect(
     "f-tag",
@@ -661,7 +707,7 @@ function placePage(id) {
     const g = guides[e.guide];
     const pages = pageRef(e.page);
     const facts = e.facts.length
-      ? `<div class="facts-box">${e.facts.map((f) => `<p>${esc(f)}</p>`).join("")}</div>`
+      ? `<div class="facts-box"><p class="facts-head">From the ${esc(g.year)} guide</p>${e.facts.map((f) => `<p>${esc(f)}</p>`).join("")}</div>`
       : "";
     const pic = !e.illustration
       ? ""
@@ -680,7 +726,7 @@ function placePage(id) {
     return `<div class="entry">
       ${several ? `<h3 class="entry-label">${[pages, e.section].filter(Boolean).map(esc).join('<span class="sep">·</span>')}</h3>` : ""}
       ${facts}${pic}${quote}
-      <p class="source">${esc(g.author)}, <a href="#/guide/${esc(g.id)}"><i>${esc(g.short_title)}</i></a> (${esc(g.year)})${e.page ? ", " + esc(pageRef(e.page)) : ""}${e.section ? " <span class=sep>·</span> " + esc(e.section) : ""}${e.name_in_guide !== p.name ? ` <span class=sep>·</span> as “${esc(e.name_in_guide)}”` : ""}${g.scan_url ? ` <span class=sep>·</span> <a href="${esc(g.scan_url)}" target="_blank" rel="noopener">Read the page scan ↗</a>` : ""}</p>
+      <p class="source">${esc(g.author)}, <a href="#/guide/${esc(g.id)}"><i>${esc(g.short_title)}</i></a> (${esc(g.year)})${e.page ? ", " + esc(pageRef(e.page)) : ""}${e.section ? " <span class=sep>·</span> " + esc(e.section) : ""}${e.name_in_guide !== p.name ? ` <span class=sep>·</span> as “${esc(e.name_in_guide)}”` : ""}${g.scan_url ? ` <span class=sep>·</span> ${scanLink(g, e.page)}` : ""}</p>
     </div>`;
   };
 
@@ -831,7 +877,7 @@ function guidesPage() {
           .map(
             (g) => `<li>
           ${dot(guideColor(g))}<a href="#/guide/${esc(g.id)}"><i>${esc(g.short_title)}</i></a>, ${esc(g.author)}, ${esc(g.year)}
-          <span class="meta"> <span class=sep>·</span> ${plural(placesIn(g.id).length, "place")}${g.covers ? " <span class=sep>·</span> " + esc(g.covers) : ""}</span></li>`,
+          <span class="meta"> <span class=sep>·</span> ${guideStarted(g.id) ? plural(placesIn(g.id).length, "place") : "Coming soon"}${g.covers ? " <span class=sep>·</span> " + esc(g.covers) : ""}</span></li>`,
           )
           .join("")}</ul>
       </section>`,
@@ -881,7 +927,7 @@ function guidePage(id) {
     <div class="two-col">
       <section class="panel">
         <h2>Places in this book, in page order</h2>
-        ${list.length ? `<ol class="page-order">${list.map(({ p, e, rest }) => `<li><a href="#/place/${esc(p.id)}">${esc(p.name)}</a> <span class="meta">${esc(pageRef(e.page))}${rest.length ? `, also ${esc(pagesText(rest))}` : ""}${!e.has_text && e.illustration ? " (illustration)" : ""}</span></li>`).join("")}</ol>` : underConstruction("Entries are being added.")}
+        ${list.length ? `<ol class="page-order">${list.map(({ p, e, rest }) => `<li><a href="#/place/${esc(p.id)}">${esc(p.name)}</a> <span class="meta">${esc(pageRef(e.page))}${rest.length ? `, also ${esc(pagesText(rest))}` : ""}${!e.has_text && e.illustration ? " (illustration)" : ""}</span></li>`).join("")}</ol>` : underConstruction("Not started yet.")}
       </section>
       <div>
       <section class="panel">
@@ -889,6 +935,7 @@ function guidePage(id) {
         <dl class="glance">
           <dt>Kind of book</dt><dd>${esc(g.kind)}</dd>
           ${g.covers ? `<dt>Covers</dt><dd>${esc(g.covers)}</dd>` : ""}
+          <dt>Transcribed so far</dt><dd>${esc(coverage(g))}</dd>
           <dt>Places on the map</dt><dd>${list.length}</dd>
           <dt>Map color</dt><dd>${dot(guideColor(g))}${esc(guideColor(g))}</dd>
           ${shared.length ? `<dt>Illustrations</dt><dd>${shared.map((c) => `<a href="#/illustrations/${esc(c.id)}">${esc(c.title)}</a>`).join(", ")}</dd>` : ""}
@@ -907,7 +954,15 @@ function comparePage(params) {
       : "today";
   const region = params.get("region") || "",
     tag = params.get("tag") || "";
-  const regions = [...new Set(DATA.places.flatMap((p) => p.regions))].sort();
+  // Only states and provinces with a place of their own in a guide. (A big feature such as the
+  // Rocky Mountains spans many, but shouldn't add Alberta to the list on its own.)
+  const regions = [
+    ...new Set(
+      DATA.places
+        .filter((p) => p.entries.length && p.regions.length === 1)
+        .map((p) => p.regions[0]),
+    ),
+  ].sort();
   const tags = [...new Set(DATA.places.flatMap((p) => p.tags))].sort();
   const opt = (v, text, cur) =>
     `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(text)}</option>`;
@@ -933,8 +988,12 @@ function comparePage(params) {
     const e = p.entries.find((x) => x.guide === gid);
     return e
       ? `<q>${esc(snippet(e, 140))}</q> <span class="meta">${esc(pagesText(p.entries.filter((x) => x.guide === gid)))}</span>`
-      : `<span class="meta">Not in this guide</span>`;
+      : guides[gid].complete
+        ? `<span class="meta">Not in this guide</span>`
+        : `<span class="meta" title="Not found in the pages entered so far">—</span>`;
   };
+  const colHead = (g) =>
+    `${esc(surname(g.author))}, ${esc(g.year)}<br><span class="th-note">Transcribed: ${esc(coverage(g))}</span>`;
   const today = (p) => `${statusBadge(p)} ${p.status_summary ? esc(p.status_summary) : ""}`;
   const gA = guides[a];
   const rowsA = rows.filter(inA);
@@ -972,7 +1031,7 @@ function comparePage(params) {
       </section>
     </div>
     <table class="table compare-table">
-      <thead><tr><th>Place</th><th>${esc(surname(gA.author))}, ${esc(gA.year)}</th><th>${b === "today" ? "Today" : esc(surname(guides[b].author) + ", " + guides[b].year)}</th></tr></thead>
+      <thead><tr><th>Place</th><th>${colHead(gA)}</th><th>${b === "today" ? "Today" : colHead(guides[b])}</th></tr></thead>
       <tbody>${
         rows
           .map(
@@ -997,7 +1056,7 @@ function illustrationsPage() {
       <a class="card" href="#/illustrations/${esc(c.id)}">
         ${c.cover ? `<img src="${esc(c.cover)}" alt="">` : c.items.find((it) => it.src) ? `<img src="${esc(c.items.find((it) => it.src).src)}" alt="">` : `<div class="img-missing">Image coming soon</div>`}
         <h2>${esc(c.title)}</h2>
-        <p class="meta">${[plural(c.items.length, "item"), c.holding, c.dates].filter(Boolean).map(esc).join(" <span class=sep>·</span> ")}</p>
+        <p class="meta">${[c.items.length ? plural(c.items.length, "item") : "Coming soon", c.holding, c.dates].filter(Boolean).map(esc).join(" <span class=sep>·</span> ")}</p>
       </a>`,
         )
         .join("") || underConstruction("Collections are being added.")
@@ -1026,7 +1085,7 @@ function collectionPage(id) {
         c.items.length
           ? `<p class="meta">Click or tap a picture to see it larger.</p>
              <div class="illus-grid">${c.items.map((it) => figure(it)).join("")}</div>`
-          : underConstruction("Illustrations are being added.")
+          : underConstruction("Coming soon.")
       }
     </section>
     ${
@@ -1221,6 +1280,18 @@ const MARQUEE_SPEED = 50; // pixels per second
 function showFrame(data) {
   const s = data.site || {};
   if (s.tagline) $("tagline").textContent = s.tagline;
+  if (s.intro) {
+    $("intro").textContent = s.intro;
+    $("intro").hidden = false;
+  }
+  $("marquee-pause").addEventListener("click", (ev) => {
+    const paused = $("marquee").classList.toggle("paused");
+    ev.currentTarget.setAttribute("aria-pressed", String(paused));
+    ev.currentTarget.firstElementChild.textContent = paused ? "▶" : "⏸";
+    ev.currentTarget.lastElementChild.textContent = paused
+      ? "Play the scrolling text"
+      : "Pause the scrolling text";
+  });
   if (s.marquee && s.marquee.length) {
     // The text is repeated to fill the screen twice over, then slid left by
     // exactly half, so it loops without a gap. CSS does the moving, which is

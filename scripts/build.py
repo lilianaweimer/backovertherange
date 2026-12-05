@@ -168,6 +168,10 @@ def load_guides():
         # the same kind are grouped together, so spell it the same way each time.
         kind = plain(g.get("kind")) or "Other"
         color = plain(g.get("color"))
+        complete = g.get("complete", False)
+        if complete not in (True, False, None, ""):
+            problem(path, f"{gid}: 'complete' should be true (every page has been entered) or left out.")
+            complete = False
         if color and not COLOR_PATTERN.match(color):
             problem(path, f"{gid}: color '{color}' should look like #9C2A1F (a # and six letters or numbers).")
             color = ""
@@ -184,6 +188,9 @@ def load_guides():
             "kind": kind,
             "color": color,
             "covers": plain(g.get("covers")),
+            # true once every page has been entered; until then Compare shows "—" rather than
+            # "Not in this guide" for places it hasn't reached.
+            "complete": complete is True,
             "cover": check_image(path, g.get("cover")),
             "summary_html": to_html(plain(g.get("summary"))),
             "notes": plain(g.get("notes")),
@@ -391,6 +398,7 @@ def load_entries(guides, places):
             "illustration": illustration,
             "image": check_image(path, fields.get("image")) if fields.get("image") else "",
             "facts": [plain(f) for f in facts if plain(f)],
+            "added": date_added(path),  # for the NEW! badge
         })
         count += 1
     return count
@@ -451,7 +459,7 @@ def resize_images(folder):
         print(f"Shrank {len(shrunk)} image(s) wider or taller than {MAX_IMAGE}px: " + ", ".join(shrunk))
 
 
-SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "marquee": [], "contact_email": ""}
+SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": ""}
 
 
 def load_site_settings():
@@ -476,6 +484,7 @@ def load_site_settings():
     return {
         "goatcounter": code,
         "tagline": plain(fields.get("tagline")),
+        "intro": plain(fields.get("intro")),
         "marquee": [plain(m) for m in marquee if plain(m)],
         "contact_email": plain(fields.get("contact_email")),
     }

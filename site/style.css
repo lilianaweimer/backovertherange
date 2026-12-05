@@ -190,8 +190,40 @@ img {
 .marquee-track span {
   flex: none;
 }
-.marquee:hover .marquee-track {
+.marquee:hover .marquee-track,
+.marquee.paused .marquee-track {
   animation-play-state: paused;
+}
+.marquee {
+  position: relative;
+}
+/* The small beveled pause button at the right end of the marquee. */
+.marquee-pause {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--sage-light);
+  border: 2px outset var(--sage-mid);
+  cursor: pointer;
+}
+.marquee-pause:active,
+.marquee-pause[aria-pressed="true"] {
+  border-style: inset;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 @keyframes marquee {
   from {
@@ -214,6 +246,9 @@ img {
   }
   .marquee-track [aria-hidden="true"] {
     display: none;
+  }
+  .marquee-pause {
+    display: none; /* nothing moves, so nothing to pause */
   }
 }
 
@@ -1254,8 +1289,28 @@ details.guide-section {
 .facts-box p {
   margin: 0.2rem 0;
 }
-.facts-box p:first-child {
+.facts-box p:nth-child(2) {
   font-size: 1.1rem;
+}
+.facts-box .facts-head {
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-mute);
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.intro {
+  margin: -0.4rem 0 0.9rem;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+.th-note {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ink-mute);
 }
 .entry-illus {
   margin: 0 0 0.8rem;

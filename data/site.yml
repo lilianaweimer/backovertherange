@@ -2,6 +2,11 @@
 
 tagline: Mapping the past into the present
 
+# One or two sentences above the map search, for first-time visitors.
+intro:
+  Explore places described in old travel guides, with the guides' own words and notes on what's
+  there today.
+
 # The scrolling line under the header. One item per line.
 marquee:
   - Welcome, traveler!

@@ -15,7 +15,7 @@ it. If you take away the valley of the Rhone, and unite the Alps of Savoy with t
 you might obtain a tolerable idea of this view of the Rocky Mountains. Pike’s Peak would then
 represent the Jungfrau, a nameless snowy giant in front of you, Monta Rosa and Long’s Peak, Mount
 Blanc. The altitudes very nearly correspond, and there is a certain similarity in forms. The average
-height of the Rocky Mountains, however, surpasses that of the Alps. * * * From this point there
+height of the Rocky Mountains, however, surpasses that of the Alps. \* \* \* From this point there
 appears to be three tolerably distinct ranges. The first rises from two to three thousand feet above
 the level of the plains, is cloven asunder by the cañons of the streams, streaked with the dark
 lines of the pine, which feather its summits and with sunny, steep slopes of pasture. Some distance
