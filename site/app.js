@@ -19,6 +19,7 @@ const STATUS_LABELS = {
   "ghost-town": "Ghost town",
   gone: "Gone",
   unknown: "Unknown",
+  "not-researched": "Not researched yet",
 };
 
 // ---- Small helpers ---------------------------------------------------------
@@ -139,6 +140,7 @@ function snippet(e, max = 110) {
   if (e.summary) return e.summary;
   if (!e.has_text && e.illustration) return `Illustration: ${e.illustration}`;
   if (!e.has_text && e.facts?.length) return e.facts.join(" ");
+  if (e.mention) return "Mentioned by name";
   const t = e.snippet || ""; // the build keeps the first 200 characters of plain text
   return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, "") + "…" : t;
 }
@@ -449,7 +451,7 @@ function setUpMap() {
 }
 
 function popupHtml(p) {
-  const e = p.entries[0];
+  const e = p.entries.find(hasPassage) || p.entries[0];
   const illus =
     illustrationsFor(p.id).find((it) => it.src) ||
     (e && e.image ? { src: e.image, title: e.illustration || p.name } : null);
@@ -460,7 +462,7 @@ function popupHtml(p) {
     ${
       e
         ? `<span class="popup-cite">${esc(guides[e.guide].short_title)}, ${esc(guides[e.guide].year)}${e.page ? " <span class=sep>·</span> " + esc(pageRef(e.page)) : ""}</span>
-      <q>${esc(snippet(e))}</q>`
+      ${e.mention && !e.summary ? `<span class="popup-cite">Mentioned by name</span>` : `<q>${esc(snippet(e))}</q>`}`
         : `<span class="popup-cite">No guide entries yet</span>`
     }
     ${byGuide(p).length > 1 ? `<span class="popup-cite">+ ${plural(byGuide(p).length - 1, "more guide")}</span>` : ""}
@@ -533,13 +535,22 @@ function setUpFilters() {
     clearTimeout(typing);
     typing = setTimeout(applyFilters, 150);
   });
-  for (const id of ["f-kind", "f-guide", "f-status", "f-tag", "f-era", "f-illus", "f-visited"]) {
+  for (const id of [
+    "f-kind",
+    "f-guide",
+    "f-status",
+    "f-tag",
+    "f-era",
+    "f-illus",
+    "f-visited",
+    "f-empty",
+  ]) {
     $(id).addEventListener("input", applyFilters);
   }
   $("clear").addEventListener("click", () => {
     for (const id of ["search", "f-kind", "f-guide", "f-status", "f-tag", "f-era"])
       $(id).value = "";
-    $("f-illus").checked = $("f-visited").checked = false;
+    $("f-illus").checked = $("f-visited").checked = $("f-empty").checked = false;
     applyFilters();
   });
   $("list").addEventListener("click", (ev) => {
@@ -568,6 +579,8 @@ function matches(p) {
   )
     return false;
   if ($("f-visited").checked && !p.visited) return false;
+  // Places with no guide entries yet stay off the map unless asked for.
+  if (!p.entries.length && !$("f-empty").checked) return false;
   if (q) {
     const names = [
       p.name,
@@ -600,11 +613,21 @@ function applyFilters() {
   // Say how many of the folded-away filters are in use, so a hidden filter is never a surprise.
   const hiddenOn =
     ["f-status", "f-tag", "f-era"].filter((id) => $(id).value).length +
-    ["f-illus", "f-visited"].filter((id) => $(id).checked).length;
+    ["f-illus", "f-visited", "f-empty"].filter((id) => $(id).checked).length;
   $("more-count").textContent = hiddenOn ? `(${hiddenOn} on)` : "";
   const nGuides = new Set(shown.flatMap(placeGuides)).size;
-  $("count").innerHTML =
-    `${plural(shown.length, "place")} <span class=sep>·</span> ${plural(nGuides, "book")}`;
+  // "42 places with passages · 16 mentioned by name · 1 book"
+  const withPassage = shown.filter((p) => p.entries.some(hasPassage)).length;
+  const named = shown.filter((p) => p.entries.length && !p.entries.some(hasPassage)).length;
+  const none = shown.filter((p) => !p.entries.length).length;
+  $("count").innerHTML = [
+    named || none ? `${withPassage} with passages` : plural(withPassage, "place"),
+    named ? `${named} mentioned by name` : "",
+    none ? `${none} with no entries yet` : "",
+    plural(nGuides, "book"),
+  ]
+    .filter(Boolean)
+    .join(" <span class=sep>·</span> ");
   $("list").innerHTML =
     shown
       .map(
@@ -658,6 +681,10 @@ function showMap(params) {
     // If the current filters hide this place, clear them so its marker is back on the map.
     if (!matches(places[want])) {
       $("clear").click();
+      if (!places[want].entries.length) {
+        $("f-empty").checked = true;
+        applyFilters();
+      }
     }
     setTimeout(() => showOnMap(want), 50);
   }
@@ -715,14 +742,16 @@ function placePage(id) {
         ? `<figure class="entry-illus">${zoomable({ src: e.image, title: e.illustration, guide: e.guide, page: e.page, place: p.id })}<figcaption>${esc(e.illustration)}</figcaption></figure>`
         : `<p class="entry-illus-note">Shown in an illustration: “${esc(e.illustration)}”</p>`;
     const more = `Read the full passage${pages ? ` (${pages})` : ""} ▾`;
-    const quote = !e.quote_html
-      ? e.has_text
-        ? `<p class="meta">This passage didn’t load. Try reloading the page.</p>`
-        : ""
-      : e.excerpt_html
-        ? `<blockquote class="quote"><div class="excerpt">${e.excerpt_html}</div><div class="full" hidden>${e.quote_html}</div></blockquote>
+    const quote = e.mention
+      ? `<p class="mention">Mentioned by name only${e.summary ? `: ${esc(e.summary)}` : "."}</p>`
+      : !e.quote_html
+        ? e.has_text
+          ? `<p class="meta">This passage didn’t load. Try reloading the page.</p>`
+          : ""
+        : e.excerpt_html
+          ? `<blockquote class="quote"><div class="excerpt">${e.excerpt_html}</div><div class="full" hidden>${e.quote_html}</div></blockquote>
            <p class="more"><button type="button" class="btn" data-passage data-more="${esc(more)}" aria-expanded="false">${esc(more)}</button></p>`
-        : `<blockquote class="quote">${e.quote_html}</blockquote>`;
+          : `<blockquote class="quote">${e.quote_html}</blockquote>`;
     return `<div class="entry">
       ${several ? `<h3 class="entry-label">${[pages, e.section].filter(Boolean).map(esc).join('<span class="sep">·</span>')}</h3>` : ""}
       ${facts}${pic}${quote}
@@ -799,7 +828,8 @@ function placePage(id) {
           <h2>Back over the range: today</h2>
           <p class="badges">${statusBadge(p)} ${visitedBadge(p)}</p>
           ${p.status_summary ? `<p>${esc(p.status_summary)}</p>` : ""}
-          ${p.notes_html || `<p class="meta">No notes on ${esc(p.name)} today yet.</p>`}
+          ${p.status_source ? `<p class="meta status-source">Source: ${esc(p.status_source)}</p>` : ""}
+          ${p.notes_html || ""}
           ${p.tags.length ? `<p class="tags">${p.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(" ")}</p>` : ""}
         </section>
         <section class="panel" id="get-there">
@@ -927,7 +957,7 @@ function guidePage(id) {
     <div class="two-col">
       <section class="panel">
         <h2>Places in this book, in page order</h2>
-        ${list.length ? `<ol class="page-order">${list.map(({ p, e, rest }) => `<li><a href="#/place/${esc(p.id)}">${esc(p.name)}</a> <span class="meta">${esc(pageRef(e.page))}${rest.length ? `, also ${esc(pagesText(rest))}` : ""}${!e.has_text && e.illustration ? " (illustration)" : ""}</span></li>`).join("")}</ol>` : underConstruction("Not started yet.")}
+        ${list.length ? `<ol class="page-order">${list.map(({ p, e, rest }) => `<li><a href="#/place/${esc(p.id)}">${esc(p.name)}</a> <span class="meta">${esc(pageRef(e.page))}${rest.length ? `, also ${esc(pagesText(rest))}` : ""}${!e.has_text && e.illustration ? " (illustration)" : ""}${e.mention ? " (mentioned by name)" : ""}</span></li>`).join("")}</ol>` : underConstruction("Not started yet.")}
       </section>
       <div>
       <section class="panel">
@@ -987,7 +1017,7 @@ function comparePage(params) {
   const cell = (p, gid) => {
     const e = p.entries.find((x) => x.guide === gid);
     return e
-      ? `<q>${esc(snippet(e, 140))}</q> <span class="meta">${esc(pagesText(p.entries.filter((x) => x.guide === gid)))}</span>`
+      ? `${e.mention && !e.summary ? `<span class="meta">Mentioned by name</span>` : `<q>${esc(snippet(e, 140))}</q>`} <span class="meta">${esc(pagesText(p.entries.filter((x) => x.guide === gid)))}</span>`
       : guides[gid].complete
         ? `<span class="meta">Not in this guide</span>`
         : `<span class="meta" title="Not found in the pages entered so far">—</span>`;
@@ -1022,6 +1052,7 @@ function comparePage(params) {
           <dt>Renamed or absorbed</dt><dd>${count(["renamed", "absorbed"])}</dd>
           <dt>Ghost town or gone</dt><dd>${count(["ghost-town", "gone"])}</dd>
           <dt>Unknown</dt><dd>${count(["unknown"])}</dd>
+          <dt>Not researched yet</dt><dd>${count(["not-researched"])}</dd>
         </dl>
       </section>
       <section class="panel">

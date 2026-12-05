@@ -341,9 +341,18 @@ button.btn {
   background: var(--cream);
   border-color: #d9c58a;
 }
-.status-unknown {
+.status-unknown,
+.status-not-researched {
   background: #eee;
   border-color: #ddd;
+}
+.status-not-researched {
+  font-weight: 600;
+  color: var(--ink-mute);
+}
+.mention {
+  font-style: italic;
+  color: var(--ink-soft);
 }
 .status-gone,
 .status-ghost-town {

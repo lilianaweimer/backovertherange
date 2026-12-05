@@ -259,8 +259,9 @@ def load_places():
         category = plain(fields.get("category")) or "other"
         if category not in CATEGORIES:
             problem(path, f"category '{category}' should be one of: {', '.join(sorted(CATEGORIES))}.")
-        status = plain(fields.get("status")) or "unknown"
-        if status not in STATUSES:
+        # Left blank: not researched yet (the default). "unknown" means researched, but it couldn't be established.
+        status = plain(fields.get("status")) or "not-researched"
+        if status not in STATUSES | {"not-researched"}:
             problem(path, f"status '{status}' should be one of: {', '.join(sorted(STATUSES))}.")
         places[pid] = {
             "id": pid,
@@ -274,6 +275,7 @@ def load_places():
             "category": category,
             "status": status,
             "status_summary": plain(fields.get("status_summary")),
+            "status_source": plain(fields.get("status_source")),
             "former_names": as_list(fields.get("former_names")),
             "visited": visited_value(path, fields.get("visited")),
             "added": date_added(path),
@@ -374,9 +376,8 @@ def load_entries(guides, places):
             problem(path, "'facts' should be a list, one line per line of the box, each starting with '  - '. "
                           "Wrap a line in quotes if it has a ': ' in it.")
             facts = []
-        if not body and not illustration and not facts:
-            problem(path, "the quote is missing. Paste the guide's words below the second '---' "
-                          "(or, for a place the guide only shows in a picture, fill in 'illustration:').")
+        # No quote, picture or facts box: the guide only mentions the place by name.
+        mention = not body and not illustration and not facts
         excerpt = plain(fields.get("excerpt"))
         quote_html = to_html(body)
         if excerpt:
@@ -399,6 +400,7 @@ def load_entries(guides, places):
             "image": check_image(path, fields.get("image")) if fields.get("image") else "",
             "facts": [plain(f) for f in facts if plain(f)],
             "added": date_added(path),  # for the NEW! badge
+            "mention": mention,
         })
         count += 1
     return count
@@ -633,9 +635,13 @@ def main():
         sys.exit(1)
 
     unused = [p["id"] for p in places.values() if not p["entries"]]
+    mentions = sum(1 for p in places.values() if p["entries"] and all(e["mention"] for e in p["entries"]))
     print(f"All good: {len(guides)} guides, {len(places)} places, {n_entries} entries.")
     if unused:
-        print(f"Note: {len(unused)} place(s) have no guide entries yet and are shown greyed out: {', '.join(unused)}")
+        print(f"Note: {len(unused)} place(s) have no guide entries yet, so the map hides them unless "
+              f"'Include places with no guide entries' is ticked: {', '.join(unused)}")
+    if mentions:
+        print(f"{mentions} place(s) are only mentioned by name (an entry with no quote).")
 
     if check_only:
         return
