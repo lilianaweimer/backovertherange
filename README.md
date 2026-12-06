@@ -154,7 +154,9 @@ a new paragraph; two spaces at the end of a line make a line break.
 **Image sizes:** shrink scans and photos before uploading (see "Shrinking images" in the Notion
 guide: [Squoosh](https://squoosh.app), about 1600px on the long side, JPEG quality about 75). As a
 safety net, the build also shrinks any JPEG or PNG bigger than 1600px in the published site; the
-copy in `site/images/` is left as it is.
+copy in `site/images/` is left as it is. The build also makes a small copy (720px) of every
+illustration for grids, cards and map popups, so a page of engravings stays quick; clicking one
+opens the full picture. Those copies are cached in `.cache/thumbs/` (not committed).
 
 **Filing into folders (optional):** once there are lots of files, you can sort places and entries
 into subfolders however you like (by state, by route, by chapter). Folders are only for your own
@@ -188,9 +190,10 @@ data/places/missouri/springfield.md: another place file has the same name: data/
 To move a file on github.com, open it, click the pencil, and type the folder in front of the name
 (`colorado/` then the name); GitHub makes the folder for you. Moving a file keeps its "added" date.
 
-**Illustrations:** each collection is a `.yml` file in `data/illustrations/`. Each book gets its own
-file named after the guide id (e.g. `wood-1889.yml`), and every engraving is listed **once**, in its
-book's file.
+**Illustrations:** each collection is a `.yml` file in `data/illustrations/`. A collection is one of
+three kinds: `book` (one guide's plates), `artist` (one engraver's work, from any book) or `archive`
+(a library's holding). Each book gets its own file named after the guide id (e.g. `wood-1889.yml`),
+and every engraving is listed **once**, in its book's file.
 
 Write the names signed on a plate under `signed:` and the firms stamped on it under `stamped:`, as
 many as it has. A collection that names them under `gathers:` (like `karst.yml`) then picks up every
@@ -200,16 +203,17 @@ matching engraving from every book on its own. "H.H." and "H. H." match, and so 
 ```yaml
 # data/illustrations/wood-1889.yml
 title: Illustrations in Over the Range
+kind: book
 guide: wood-1889 # every item below is from this book
 items:
   - title: Wagon Wheel Gap
-    file: engravings/wood-1889/078-wagon-wheel-gap.webp
+    file: illustrations/wood-1889/078-wagon-wheel-gap.webp
     page: 78
     place: wagon-wheel-gap-co
     material: wood
     signed: [Karst, Moran]
   - title: Manitou Springs and Pike's Peak
-    file: engravings/wood-1889/024-manitou-springs-and-pikes-peak.webp
+    file: illustrations/wood-1889/024-manitou-pikes-peak.webp
     page: 24
     stamped: "A. H. Pugh Printing Co., Cincinnati" # quotes, because of the comma
 ```
@@ -217,17 +221,23 @@ items:
 ```yaml
 # data/illustrations/karst.yml
 title: The Karst engravings
+kind: artist
 gathers:
   signed: [Karst] # every engraving signed Karst, from any book
+source: Original plates at the Denver Public Library, Western History Collection, WH1337
 items: []
 ```
 
 - `signed:` and `stamped:` take one name (`signed: Karst`) or a list (`signed: [Karst, Moran]`). Put
   a name that has a comma in quotes, or it is read as two names.
 - `gathers:` takes `signed:`, `stamped:` or both. A collection for H.H. would be a new file,
-  `hh.yml`, with `gathers: {signed: [H.H.]}`.
+  `hh.yml`, with `kind: artist` and `gathers: {signed: [H.H.]}`.
 - `also_in: [some-collection]` still works for a hand-picked group that no name ties together. It
   must name an existing file in `data/illustrations/`, or the check fails.
+- `kind:` picks the group on the Illustrations page. `source:` is one line on where the pictures
+  come from, shown under the title (e.g.
+  `Denver Public Library, Western History Collection, WH1337`); a `book` collection fills it in from
+  the guide, so leave it out there.
 - `place:` is optional. With it, the illustration also shows on that place's page and in its map
   popup (once, however many collections it's in). Without it (a frontispiece, a vignette), it shows
   only on its collections' pages.
@@ -269,11 +279,13 @@ You need Python 3. Type `python3`, not `python` (on a Mac, `python` can be the o
 
 ```
 python3 -m pip install -r requirements.txt
-python3 scripts/build.py
-python3 -m http.server -d dist 8000
+python3 scripts/serve.py
 ```
 
-Then open http://localhost:8000. Run `python3 scripts/build.py --check` to check without building.
+Then open http://localhost:8000. The script builds the site, serves it, and rebuilds whenever you
+save a file under `data/`, `content/` or `site/`; reload the browser to see the change
+(`npm run dev` does the same). To build once without serving, run `python3 scripts/build.py`, or
+`python3 scripts/build.py --check` to check the data without writing anything.
 
 ## Publishing: one-time setup
 

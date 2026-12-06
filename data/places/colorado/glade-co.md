@@ -5,7 +5,7 @@ region: [Colorado]
 lat: 39.28
 lon: -104.892
 coords_source: USGS Castle Rock 1:62,500 topo, 1914
-precision: unknown
+precision: approximate
 category: depot
 status: gone
 status_summary:

@@ -1,6 +1,9 @@
 # One file per illustration collection. The file name is its id.
 title: The Karst engravings
-holding: Denver Public Library, Western History Collection, WH1337
+kind: artist # book | artist | archive
+gathers:
+  signed: [Karst] # every engraving signed Karst, from any book, shows here
+source: Original plates at the Denver Public Library, Western History Collection, WH1337
 dates: 1880s
 cover: # an image file in site/images/ for the collection card
 intro: >
@@ -10,12 +13,10 @@ intro: >
   the same publisher. Many are signed by the engraver Karst.
 
 # Engravings are listed once, in their book's file (e.g. wood-1889.yml), with signed: [Karst].
-# Every one signed Karst then shows here too. Items listed here directly also work.
-gathers:
-  signed: [Karst]
+# They then show here too. Items listed here directly also work.
 items: []
 #  - title: Garden of the Gods
-#    file: engravings/ingersoll-1885/garden-of-the-gods.webp
+#    file: illustrations/ingersoll-1885/garden-of-the-gods.webp
 #    guide: ingersoll-1885
 #    page: 53
 #    place: garden-of-the-gods-co
