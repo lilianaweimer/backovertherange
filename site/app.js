@@ -736,10 +736,10 @@ function applyFilters() {
   $("list").innerHTML =
     shown
       .map(
-        (p) => `<li><button type="button" data-id="${esc(p.id)}">
-      <span class="name">${placeBadge(p)}${esc(p.name)}${newBadge(p)}</span>
-      ${p.parent ? `<span class="meta">${esc(inParent(p))}</span>` : ""}
-      <span class="meta">${p.entries.length ? citeAll(p) : "No guide entries yet"}</span>
+        (place) => `<li><button type="button" data-id="${esc(place.id)}">
+      <span class="name">${placeBadge(place)}${esc(place.name)}${newBadge(place)}</span>
+      ${place.parent ? `<span class="meta">${esc(inParent(place))}</span>` : ""}
+      <span class="meta">${place.entries.length ? citeAll(place) : "No guide entries yet"}</span>
     </button></li>`,
       )
       .join("") || `<li class="empty">No places match. Try clearing a filter.</li>`;
@@ -921,7 +921,7 @@ function placePage(id) {
         ${
           kids.length
             ? `<section class="panel"><h2>Places in ${esc(p.name)}</h2>
-          <ul class="sub-places">${kids.map((k) => `<li>${placeBadge(k)}<a href="#/place/${esc(k.id)}">${esc(k.name)}</a>${k.entries.length ? ` <span class="meta">${citeAll(k)}</span>` : ""}</li>`).join("")}</ul>
+          <ul class="sub-places">${kids.map((child) => `<li>${placeBadge(child)}<a href="#/place/${esc(child.id)}">${esc(child.name)}</a>${child.entries.length ? ` <span class="meta">${citeAll(child)}</span>` : ""}</li>`).join("")}</ul>
         </section>`
             : ""
         }
