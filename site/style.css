@@ -190,8 +190,40 @@ img {
 .marquee-track span {
   flex: none;
 }
-.marquee:hover .marquee-track {
+.marquee:hover .marquee-track,
+.marquee.paused .marquee-track {
   animation-play-state: paused;
+}
+.marquee {
+  position: relative;
+}
+/* The small beveled pause button at the right end of the marquee. */
+.marquee-pause {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--sage-light);
+  border: 2px outset var(--sage-mid);
+  cursor: pointer;
+}
+.marquee-pause:active,
+.marquee-pause[aria-pressed="true"] {
+  border-style: inset;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 @keyframes marquee {
   from {
@@ -214,6 +246,9 @@ img {
   }
   .marquee-track [aria-hidden="true"] {
     display: none;
+  }
+  .marquee-pause {
+    display: none; /* nothing moves, so nothing to pause */
   }
 }
 
@@ -306,9 +341,18 @@ button.btn {
   background: var(--cream);
   border-color: #d9c58a;
 }
-.status-unknown {
+.status-unknown,
+.status-not-researched {
   background: #eee;
   border-color: #ddd;
+}
+.status-not-researched {
+  font-weight: 600;
+  color: var(--ink-mute);
+}
+.mention {
+  font-style: italic;
+  color: var(--ink-soft);
 }
 .status-gone,
 .status-ghost-town {
@@ -1093,21 +1137,31 @@ img.new {
   body {
     font-size: 17px;
   }
+  /* A more compact header, so the map and search show sooner on a phone. */
   .site-head {
-    padding: 14px 16px;
+    padding: 8px 12px 10px;
+    gap: 6px 12px;
   }
   .site-title {
-    font-size: 26px;
+    font-size: 22px;
+  }
+  .tagline {
+    font-size: 15px;
+  }
+  .brand {
+    flex-basis: 200px;
   }
   .header-gif {
-    height: 52px;
+    height: 40px;
+    margin-right: -6px;
   }
   .main-nav {
-    gap: 4px;
-    font-size: 14px;
+    gap: 3px;
+    font-size: 13px;
   }
   .main-nav a {
-    padding: 6px 9px;
+    padding: 4px 7px;
+    border-width: 2px;
   }
   .map-page {
     flex-direction: column-reverse;
@@ -1160,6 +1214,50 @@ img.new {
   .table {
     display: block;
     overflow-x: auto;
+  }
+  /* Places: one stacked row per place instead of four columns. */
+  #places-table,
+  #places-table tbody,
+  #places-table tr,
+  #places-table td {
+    display: block;
+  }
+  #places-table thead {
+    display: none;
+  }
+  #places-table tr {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  #places-table td {
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+    color: var(--ink-mute);
+  }
+  #places-table td:first-child {
+    font-size: 17px;
+    color: inherit;
+  }
+  #places-table td:nth-child(2):not(:empty)::after {
+    content: " ·";
+  }
+  #places-table td:nth-child(3)::after {
+    content: " · ";
+  }
+  #places-table td:nth-child(2),
+  #places-table td:nth-child(3),
+  #places-table td:nth-child(4) {
+    display: inline;
+  }
+  #places-table .status {
+    font-size: 10px;
+    padding: 0 5px;
+    border-width: 1px;
+    vertical-align: 2px;
+  }
+  #places-table td:nth-child(3) br {
+    display: none;
   }
 }
 
@@ -1257,8 +1355,28 @@ details.guide-section {
 .facts-box p {
   margin: 0.2rem 0;
 }
-.facts-box p:first-child {
+.facts-box p:nth-child(2) {
   font-size: 1.1rem;
+}
+.facts-box .facts-head {
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-mute);
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.intro {
+  margin: -0.4rem 0 0.9rem;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+.th-note {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ink-mute);
 }
 .entry-illus {
   margin: 0 0 0.8rem;

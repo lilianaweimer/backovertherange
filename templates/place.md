@@ -25,11 +25,16 @@ precision: exact
 # town | depot | natural-feature | building | resort | mine | route | other
 category: town
 
-# extant | thriving | transformed | renamed | absorbed | declined | ghost-town | gone | unknown
-status: unknown
+# Leave blank until you've researched it: the site shows "Not researched yet".
+# Then one of: extant | thriving | transformed | renamed | absorbed | declined | ghost-town | gone | unknown
+# ("unknown" means you looked and couldn't find out.)
+status:
 
 # One line for the popup, e.g. "Renamed Mount Shasta in 1922."
 status_summary:
+
+# Optional: where the status comes from, e.g. "USGS GNIS: historical" or "Colorado Encyclopedia, 2024"
+status_source:
 
 # Optional: yes, or when you went: 2018, 2018-07 or 2018-07-10
 visited:

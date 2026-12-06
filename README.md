@@ -38,7 +38,7 @@ you; the build only cares about the `place:` field and which guide folder a file
 
 All the text on the site lives in plain files, so you never need to touch the HTML:
 
-- **Tagline, marquee, contact email:** `data/site.yml`.
+- **Tagline, intro line above the map search, marquee, contact email:** `data/site.yml`.
 - **About and Learn more:** `content/about.md` and `content/learn-more.md`. `{{guides}}` on Learn
   more becomes a list of every guide in `data/guides.yml`. Markdown; each `## Heading` becomes a
   section with its own link (`#/about/contact` jumps to the Contact section).
@@ -103,9 +103,13 @@ place's id. Use lowercase and dashes, and add the state so ids stay unique: `sis
 - `coords_source`: where the coordinates came from, e.g. `USGS GNIS 1659136` (the GNIS feature ID)
   or `OpenStreetMap`. Shown on the place page.
 - `precision`: `exact`, `approximate` (shown with a dashed outline), or `unknown`.
-- `status`: `extant`, `thriving`, `transformed`, `renamed`, `absorbed`, `declined`, `ghost-town`,
-  `gone`, or `unknown`. Use `extant` when the place is still there and that's all you know (e.g.
-  Pikes Peak), without saying whether it's thriving or changed.
+- `status`: leave it blank until you've looked into the place; the site shows "Not researched yet".
+  Then one of `extant`, `thriving`, `transformed`, `renamed`, `absorbed`, `declined`, `ghost-town`,
+  `gone`, or `unknown`. `unknown` means you looked and couldn't find out. Use `extant` when the
+  place is still there and that's all you know (e.g. Pikes Peak), without saying whether it's
+  thriving or changed.
+- `status_source` (optional): where the status comes from, e.g. `USGS GNIS: historical`. Shown as
+  "Source: …" under the status.
 - `category`: `town`, `depot`, `natural-feature`, `building`, `resort`, `mine`, `route`, or `other`.
 - `photos` (optional): your own photos. Upload them to `site/images/`, then list them:
   `photos: [{file: tahoe-2018.jpg, caption: "South shore, July 2018"}]`.
@@ -128,8 +132,15 @@ a new paragraph; two spaces at the end of a line make a line break.
 - **Several passages from one guide** (Denver on p. 11 and again on pp. 17–22): give each its own
   file with the same `place:`, e.g. `denver-co.md` and `denver-co-p17.md`. The place page shows one
   section per guide, with the passages in page order.
-- **Long passages:** anything over about 700 characters folds after its first paragraph, with a
-  "Read the full passage" button. To choose the opening lines yourself, add
+- **Places the guide only names** ("…Aspen, Leadville and Gunnison…"): an entry with `guide`,
+  `place`, `name_in_guide` and `page` and no quote. The place page says "Mentioned by name only",
+  plus your `summary:` if you add a few words of context. Places with no entry at all stay off the
+  map unless "Include places with no guide entries yet" is ticked.
+- **Transcribing:** word for word, with the book's own spelling and punctuation, and no [sic].
+  Rejoin words and numbers the printer split at the end of a line (`$2,000,- 000` → `$2,000,000`); a
+  hyphen in the middle of a printed line is the author's and stays.
+- **Long passages:** anything over about 90 words shows its first few sentences (about 60 words),
+  with a "Read the full passage" button. To choose the opening lines yourself, add
   `excerpt: "The lines to show first."`. The map popup uses `summary`, then `excerpt`, then the
   start of the passage, taking the oldest guide's entry when a place has several.
 - **Places only shown in an engraving:** leave the text empty and add
@@ -346,4 +357,6 @@ a label in `site/app.js` (`STATUS_LABELS`). Kinds of book need no setup: write a
 US works published in 1930 or earlier are in the public domain. Good places to look:
 [Internet Archive](https://archive.org), [HathiTrust](https://www.hathitrust.org), and the
 [Library of Congress](https://www.loc.gov). Record the scan's link in `scan_url` in `guides.yml` so
-visitors can read the original; the guide's title then links to it on every entry.
+visitors can read the original. For an Internet Archive scan, each passage links straight to its
+printed page ("Page 13 scan"). Once every page of a guide has been entered, add `complete: true` to
+its block, so Compare says "Not in this guide" instead of "—" for places it doesn't mention.

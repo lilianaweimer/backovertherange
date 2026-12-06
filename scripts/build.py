@@ -169,6 +169,10 @@ def load_guides():
         # the same kind are grouped together, so spell it the same way each time.
         kind = plain(g.get("kind")) or "Other"
         color = plain(g.get("color"))
+        complete = g.get("complete", False)
+        if complete not in (True, False, None, ""):
+            problem(path, f"{gid}: 'complete' should be true (every page has been entered) or left out.")
+            complete = False
         if color and not COLOR_PATTERN.match(color):
             problem(path, f"{gid}: color '{color}' should look like #9C2A1F (a # and six letters or numbers).")
             color = ""
@@ -185,6 +189,9 @@ def load_guides():
             "kind": kind,
             "color": color,
             "covers": plain(g.get("covers")),
+            # true once every page has been entered; until then Compare shows "—" rather than
+            # "Not in this guide" for places it hasn't reached.
+            "complete": complete is True,
             "cover": check_image(path, g.get("cover")),
             "summary_html": to_html(plain(g.get("summary"))),
             "notes": plain(g.get("notes")),
@@ -253,8 +260,9 @@ def load_places():
         category = plain(fields.get("category")) or "other"
         if category not in CATEGORIES:
             problem(path, f"category '{category}' should be one of: {', '.join(sorted(CATEGORIES))}.")
-        status = plain(fields.get("status")) or "unknown"
-        if status not in STATUSES:
+        # Left blank: not researched yet (the default). "unknown" means researched, but it couldn't be established.
+        status = plain(fields.get("status")) or "not-researched"
+        if status not in STATUSES | {"not-researched"}:
             problem(path, f"status '{status}' should be one of: {', '.join(sorted(STATUSES))}.")
         places[pid] = {
             "id": pid,
@@ -268,6 +276,7 @@ def load_places():
             "category": category,
             "status": status,
             "status_summary": plain(fields.get("status_summary")),
+            "status_source": plain(fields.get("status_source")),
             "former_names": as_list(fields.get("former_names")),
             "visited": visited_value(path, fields.get("visited")),
             "added": date_added(path),
@@ -323,7 +332,29 @@ def problems_for(path):
     return any(x.startswith(f"{path.relative_to(ROOT)}:") for x in problems)
 
 
-LONG_PASSAGE = 700  # characters; longer passages without an excerpt fold after the first paragraph
+PREVIEW_WORDS = 60  # a long passage without an excerpt: shows about this many words, then folds
+SENTENCE_END = re.compile(r"(?:(?<=[.!?])|(?<=[.!?][\"”’)]))\s+")
+
+
+def auto_excerpt(body):
+    """The preview of a long passage: whole sentences up to about PREVIEW_WORDS words from its
+    first paragraph. Returns '' when the passage is short enough to show in full."""
+    if len(body.split()) <= PREVIEW_WORDS * 1.5:
+        return ""
+    first = re.split(r"\n\s*\n", body.strip())[0]
+    first = " ".join(first.split())  # rejoin the wrapped lines
+    out, words = [], 0
+    for sentence in SENTENCE_END.split(first):
+        n = len(sentence.split())
+        # Stop before going over, unless that would leave a very short preview.
+        if out and words + n > PREVIEW_WORDS and (words >= PREVIEW_WORDS / 2 or words + n > PREVIEW_WORDS * 1.5):
+            break
+        out.append(sentence)
+        words += n
+    text = " ".join(out)
+    if len(text.split()) > PREVIEW_WORDS * 1.5:  # one very long sentence: cut it mid-way
+        text = " ".join(text.split()[:PREVIEW_WORDS]) + "…"
+    return text
 
 
 def first_page(page):
@@ -368,19 +399,16 @@ def load_entries(guides, places):
             problem(path, "'facts' should be a list, one line per line of the box, each starting with '  - '. "
                           "Wrap a line in quotes if it has a ': ' in it.")
             facts = []
-        if not body and not illustration and not facts:
-            problem(path, "the quote is missing. Paste the guide's words below the second '---' "
-                          "(or, for a place the guide only shows in a picture, fill in 'illustration:').")
+        # No quote, picture or facts box: the guide only mentions the place by name.
+        mention = not body and not illustration and not facts
         excerpt = plain(fields.get("excerpt"))
         quote_html = to_html(body)
         if excerpt:
             excerpt_html = to_html(excerpt)
         else:
-            # No excerpt written: a long passage shows its first paragraph and folds away
+            # No excerpt written: a long passage shows its first few sentences and folds away
             # the rest; a short one shows in full.
-            paras = [b for b in re.split(r"\n\s*\n", body.strip()) if b.strip()] if body else []
-            long = len(body or "") > LONG_PASSAGE
-            excerpt_html = to_html(paras[0]) if long and len(paras) > 1 else ""
+            excerpt_html = to_html(auto_excerpt(body)) if body else ""
         places[pid]["entries"].append({
             "guide": gid,
             "name_in_guide": plain(fields.get("name_in_guide")) or places[pid]["name"],
@@ -392,6 +420,8 @@ def load_entries(guides, places):
             "illustration": illustration,
             "image": check_image(path, fields.get("image")) if fields.get("image") else "",
             "facts": [plain(f) for f in facts if plain(f)],
+            "added": date_added(path),  # for the NEW! badge
+            "mention": mention,
         })
         count += 1
     return count
@@ -503,7 +533,7 @@ def resize_images(folder):
         print(f"Shrank {len(shrunk)} image(s) wider or taller than {MAX_IMAGE}px: " + ", ".join(shrunk))
 
 
-SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "marquee": [], "contact_email": ""}
+SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": ""}
 
 
 def load_site_settings():
@@ -528,6 +558,7 @@ def load_site_settings():
     return {
         "goatcounter": code,
         "tagline": plain(fields.get("tagline")),
+        "intro": plain(fields.get("intro")),
         "marquee": [plain(m) for m in marquee if plain(m)],
         "contact_email": plain(fields.get("contact_email")),
     }
@@ -732,9 +763,13 @@ def main():
         sys.exit(1)
 
     unused = [p["id"] for p in places.values() if not p["entries"]]
+    mentions = sum(1 for p in places.values() if p["entries"] and all(e["mention"] for e in p["entries"]))
     print(f"All good: {len(guides)} guides, {len(places)} places, {n_entries} entries.")
     if unused:
-        print(f"Note: {len(unused)} place(s) have no guide entries yet and are shown greyed out: {', '.join(unused)}")
+        print(f"Note: {len(unused)} place(s) have no guide entries yet, so the map hides them unless "
+              f"'Include places with no guide entries' is ticked: {', '.join(unused)}")
+    if mentions:
+        print(f"{mentions} place(s) are only mentioned by name (an entry with no quote).")
 
     if check_only:
         return
