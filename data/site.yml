@@ -23,7 +23,7 @@ gallery:
   hint: Click or tap a picture to see it larger.
   from_book: From {book}.
 
-# The small map in the "Get there" box on each place page.
+# The small map in the "today" box on each place page.
 # {place} becomes the place's name (read aloud by screen readers).
 minimap:
   big_map_link: Show on the big map →

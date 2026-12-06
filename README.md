@@ -56,7 +56,7 @@ All the text on the site lives in plain files, so you never need to touch the HT
     from_book: From {book}.
   ```
 
-- **The words with the small map on place pages** (in the "Get there" box): `minimap` in
+- **The words with the small map on place pages** (in the "today" box): `minimap` in
   `data/site.yml`. `big_map_link` is the link under the map that opens the place on the main map.
   `label` is what screen readers say for the map; `{place}` becomes the place's name.
 
