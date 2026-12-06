@@ -153,16 +153,28 @@ function visitedBadge(p) {
 function dot(color) {
   return `<span class="dot" style="background:${esc(color)}"></span>`;
 }
+// "signed Karst and Moran", each name linked to the collection that gathers it, if any.
+function credits(word, names = []) {
+  if (!names.length) return "";
+  const linked = names.map((n) =>
+    n.collection && collections[n.collection]
+      ? `<a href="#/illustrations/${esc(n.collection)}">${esc(n.name)}</a>`
+      : esc(n.name),
+  );
+  const list =
+    linked.length < 3
+      ? linked.join(" and ")
+      : `${linked.slice(0, -1).join(", ")} and ${linked[linked.length - 1]}`;
+  return `${word} ${list}`;
+}
 // A picture with its caption. The inline picture is the small copy the build makes (it.thumb);
 // clicking it opens the full-size one in the large view.
 function figure(it, cls = "") {
   const g = guides[it.guide];
-  // The book on one line, then page, material and engraver, so a dot never starts a line.
-  const rest = [
-    esc(pageRef(it.page)),
-    esc(it.material),
-    it.artist ? `engraved by ${esc(it.artist)}` : "",
-  ].filter(Boolean);
+  // The book on one line, then page, material and signatures, so a dot never starts a line.
+  const rest = [esc(pageRef(it.page)), esc(it.material), credits("signed", it.signed)].filter(
+    Boolean,
+  );
   const bits = [
     g ? `<i>${esc(g.short_title)}</i>` : "",
     rest.join(" <span class=sep>·</span> "),
@@ -185,7 +197,7 @@ function figure(it, cls = "") {
 let zoomList = []; // the pictures on the page now showing, in order
 let currentPlace = ""; // the place whose page is showing, if any
 // The picture as a button that opens the large view. 'it' needs src and title; guide, page,
-// material, artist and place are shown when there.
+// material, signatures, stamps and place are shown when there.
 function zoomable(it) {
   let i = zoomList.findIndex((z) => z.src === it.src);
   if (i < 0) {
@@ -229,7 +241,8 @@ function fillZoom(i) {
   const rest = [
     esc(pageRef(it.page)),
     esc(it.material),
-    it.artist ? `engraved by ${esc(it.artist)}` : "",
+    credits("signed", it.signed),
+    credits("stamped", it.stamped),
   ].filter(Boolean);
   $("lb-meta").innerHTML = [
     g
@@ -423,7 +436,7 @@ function popupHtml(p) {
     illustrationsFor(p.id).find((it) => it.src) ||
     (e && e.image ? { src: e.image, title: e.illustration || p.name } : null);
   return `<div class="popup">
-    ${illus ? `<figure><img src="${esc(illus.thumb || illus.src)}" alt="${esc(illus.title)}"><figcaption>${esc(illus.title)}${illus.artist ? ", engraved by " + esc(illus.artist) : ""}</figcaption></figure>` : ""}
+    ${illus ? `<figure><img src="${esc(illus.thumb || illus.src)}" alt="${esc(illus.title)}"><figcaption>${esc(illus.title)}${illus.signed?.length ? ", " + credits("signed", illus.signed) : ""}</figcaption></figure>` : ""}
     <strong class="popup-name">${esc(p.name)}</strong>
     ${p.parent ? `<span class="popup-cite">${esc(inParent(p))}</span>` : ""}
     ${
@@ -1045,7 +1058,7 @@ function collectionPage(id) {
       <div>
         <h1>${esc(c.title)}</h1>
         ${c.intro_html}
-        <p class="meta-line">${[collectionSource(c), c.artist && c.kind === "artist" ? `Engraved by ${esc(c.artist)}` : "", esc(c.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
+        <p class="meta-line">${[collectionSource(c), c.gathers?.signed?.length ? `Signed ${c.gathers.signed.map(esc).join(" or ")}` : "", c.gathers?.stamped?.length ? `Stamped ${c.gathers.stamped.map(esc).join(" or ")}` : "", esc(c.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
       </div>
       ${c.cover ? `<img class="collection-cover" src="${esc(c.cover)}" alt="">` : ""}
     </div>

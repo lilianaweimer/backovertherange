@@ -1,7 +1,8 @@
 # One file per illustration collection. The file name is its id.
 title: The Karst engravings
 kind: artist # book | artist | archive
-artist: Karst # every item below is by this engraver unless it says otherwise
+gathers:
+  signed: [Karst] # every engraving signed Karst, from any book, shows here
 source: Original plates at the Denver Public Library, Western History Collection, WH1337
 dates: 1880s
 cover: # an image file in site/images/ for the collection card
@@ -11,7 +12,7 @@ intro: >
   Continent* (1885), but some also appear in Wood's *Over the Range to the Golden Gate* (1889), from
   the same publisher. Many are signed by the engraver Karst.
 
-# Engravings are listed once, in their book's file (e.g. wood-1889.yml), with also_in: karst.
+# Engravings are listed once, in their book's file (e.g. wood-1889.yml), with signed: [Karst].
 # They then show here too. Items listed here directly also work.
 items: []
 #  - title: Garden of the Gods
@@ -20,3 +21,4 @@ items: []
 #    page: 53
 #    place: garden-of-the-gods-co
 #    material: wood
+#    signed: [Karst]

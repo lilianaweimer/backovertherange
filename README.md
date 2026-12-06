@@ -193,39 +193,55 @@ To move a file on github.com, open it, click the pencil, and type the folder in 
 **Illustrations:** each collection is a `.yml` file in `data/illustrations/`. A collection is one of
 three kinds: `book` (one guide's plates), `artist` (one engraver's work, from any book) or `archive`
 (a library's holding). Each book gets its own file named after the guide id (e.g. `wood-1889.yml`),
-and every engraving is listed **once**, in its book's file. To also show it in another collection
-(like `karst.yml`, or a group such as engravings after Moran), add `also_in:` with that collection's
-file name. A collection like `karst.yml` can have no items of its own and just gather the tagged
-ones.
+and every engraving is listed **once**, in its book's file.
+
+Write the names signed on a plate under `signed:` and the firms stamped on it under `stamped:`, as
+many as it has. A collection that names them under `gathers:` (like `karst.yml`) then picks up every
+matching engraving from every book on its own. "H.H." and "H. H." match, and so do "Karst" and
+"KARST". On the site each name links to the collection that gathers it.
 
 ```yaml
 # data/illustrations/wood-1889.yml
-title: Illustrations in Over the Range
+title: Over the Range to the Golden Gate
 kind: book
 guide: wood-1889 # every item below is from this book
 items:
-  - title: Over the Range
-    file: engravings/wood-1889/frontispiece.webp
+  - title: Over the Range.
+    file: illustrations/wood-1889/000-over-the-range.webp
     page: frontispiece
-  - title: Garden of the Gods
-    file: engravings/wood-1889/garden-of-the-gods.webp
-    page: 53
-    place: garden-of-the-gods-co
-    artist: Karst
-    also_in: [karst, moran]
+  - title: Manitou Springs and Pike's Peak.
+    file: illustrations/wood-1889/024-manitou-pikes-peak.webp
+    page: 24
+    place: manitou-springs-co
+    stamped: "A. H. Pugh Printing Co., Cincinnati" # quotes, because of the comma
+  # an engraving signed by two people would have: signed: [Karst, Moran]
 ```
 
+```yaml
+# data/illustrations/karst.yml
+title: The Karst engravings
+kind: artist
+gathers:
+  signed: [Karst] # every engraving signed Karst, from any book
+source: Original plates at the Denver Public Library, Western History Collection, WH1337
+items: []
+```
+
+- `signed:` and `stamped:` take one name (`signed: Karst`) or a list (`signed: [Karst, Moran]`). Put
+  a name that has a comma in quotes, or it is read as two names.
+- `gathers:` takes `signed:`, `stamped:` or both. A collection for H.H. would be a new file,
+  `hh.yml`, with `kind: artist` and `gathers: {signed: [H.H.]}`.
+- `also_in: [some-collection]` still works for a hand-picked group that no name ties together. It
+  must name an existing file in `data/illustrations/`, or the check fails.
 - `kind:` picks the group on the Illustrations page. `source:` is one line on where the pictures
   come from, shown under the title (e.g.
   `Denver Public Library, Western History Collection, WH1337`); a `book` collection fills it in from
-  the guide, so leave it out there. An `artist` collection can name the engraver once at the top
-  (`artist: Karst`) instead of on every item.
+  the guide, so leave it out there.
 - `place:` is optional. With it, the illustration also shows on that place's page and in its map
   popup (once, however many collections it's in). Without it (a frontispiece, a vignette), it shows
   only on its collections' pages.
 - `page:` can be a number (`53`, `xii`) or a word (`frontispiece`, `facing p. 40`), shown as
   written.
-- `also_in:` must name an existing file in `data/illustrations/`, or the check fails.
 - Images can be `.jpg`, `.png` or `.webp`, in `site/images/` or a subfolder of it.
 - Clicking a picture opens it large, with the arrows stepping through the others on that page. Each
   one gets its own link, made from its file name
