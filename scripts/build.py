@@ -439,14 +439,14 @@ def split_out_details(places):
     """Move each place's long text out of the map data. Returns {place id: details}."""
     details = {}
     for place in places:
-        details = {"notes_html": place.pop("notes_html", ""), "entries": []}
+        place_details = {"notes_html": place.pop("notes_html", ""), "entries": []}
         for entry in place["entries"]:
             quote_html, excerpt_html = entry.pop("quote_html"), entry.pop("excerpt_html")
-            details["entries"].append({"quote_html": quote_html, "excerpt_html": excerpt_html})
+            place_details["entries"].append({"quote_html": quote_html, "excerpt_html": excerpt_html})
             entry["has_text"] = bool(quote_html)
             text = text_of(excerpt_html or quote_html)
             entry["snippet"] = text if len(text) <= SNIPPET else text[:SNIPPET].rsplit(" ", 1)[0]
-        details[place["id"]] = details
+        details[place["id"]] = place_details
     return details
 
 
@@ -667,7 +667,7 @@ def load_illustrations(guides, places):
             "intro_html": to_html(plain(raw.get("intro"))),
             "cover": check_image(path, raw.get("cover")),
             "items": items,
-            "gathers": {kind: as_list(gathers.get(kind)) for kind in ("signed", "stamped") if as_list(gathers.get(kind))},
+            "gathers": {role: as_list(gathers.get(role)) for role in ("signed", "stamped") if as_list(gathers.get(role))},
             "_path": path,
         })
 
@@ -792,9 +792,9 @@ def main():
     details = split_out_details(out["places"])
     out["version"] = hashlib.sha1(json.dumps(details, sort_keys=True).encode()).hexdigest()[:10]
     (DIST / "places").mkdir()
-    for pid, details in details.items():
-        details["version"] = out["version"]  # the page checks this matches the map data it already has
-        (DIST / "places" / f"{pid}.json").write_text(json.dumps(details, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    for pid, place_details in details.items():
+        place_details["version"] = out["version"]  # the page checks this matches the map data it already has
+        (DIST / "places" / f"{pid}.json").write_text(json.dumps(place_details, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (DIST / "data.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     resize_images(DIST / "images")
     print(f"Built the site into {DIST.relative_to(ROOT)}/")
