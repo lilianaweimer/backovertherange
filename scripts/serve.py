@@ -45,8 +45,8 @@ def build():
     return result.returncode == 0
 
 
-def watch_and_rebuild():
-    previous = snapshot()
+def watch_and_rebuild(previous):
+    """'previous' is the snapshot taken before the first build, for the same reason as below."""
     while True:
         time.sleep(POLL_SECONDS)
         current = snapshot()
@@ -58,8 +58,10 @@ def watch_and_rebuild():
             extra = f" and {len(changed) - 3} more" if len(changed) > 3 else ""
             print(f"Changed: {names}{extra}", flush=True)
             time.sleep(0.3)  # let the editor finish writing
-            build()
+            # Compare against what was seen *before* building, so a file saved while the
+            # build was running still counts as changed and triggers the next rebuild.
             previous = snapshot()
+            build()
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -75,13 +77,14 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    baseline = snapshot()
     if not build():
         print("Fix the problems above; serving will start once a build succeeds.", flush=True)
         while not build():
             time.sleep(POLL_SECONDS * 3)
     handler = functools.partial(QuietHandler, directory=str(DIST))
     server = http.server.ThreadingHTTPServer(("", port), handler)
-    threading.Thread(target=watch_and_rebuild, daemon=True).start()
+    threading.Thread(target=watch_and_rebuild, args=(baseline,), daemon=True).start()
     print(f"Serving at http://localhost:{port}  (Ctrl-C to stop)\n", flush=True)
     try:
         server.serve_forever()
