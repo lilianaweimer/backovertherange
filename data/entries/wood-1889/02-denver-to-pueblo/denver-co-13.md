@@ -33,20 +33,20 @@ thirty-two miles of first-class street railway, which is being rapidly replaced 
 the cable road. The town is lighted by gas and electricity, has paid fire and police departments,
 and obtains its water from mountain sources by means of Holly works, and from over 300 artesian
 wells varying in depth from 350 to 1,600 feet. The public buildings, exclusive of churches and
-schools, cost $4,000,000. The real estate belonging to the city is worth $2,000,- 000, the bonded
-debt is only $400,000 and the assessed valuation of Denver is $37,500,000. The commerce of Denver is
-now annually not less than one hundred millions of dollars. Denver is situated at the junction of
-Cherry Creek and the Platte River, and in addition to being the Capital of the State, is the county
-seat of Arapahoe County. All the railroads which enter Denver land their passengers at the Union
-Depot, a massive and handsome edifice of native stone. The street leading from the main entrance of
-the station up town is Seventeenth Street, and on this just outside of the depot park is situated
-the central station of the City Street Railway Co. All the main lines of cars centre here, and
-should the traveler wish to reach some place in town by this means, a word of inquiry of the agent
-in the waiting room will elicit full information as to which line to take. The street and cable cars
-pass directly by the leading hotels and radiate to all points of the city. On the town-ward side of
-the Union Depot are the carriage stands, and if arrangements for transportation have not already
-been made on the train, with the carriage company's agent, before reaching the city, a carriage can
-be engaged here. Prices are regulated by ordinance and extortion prohibited by law. There are many
+schools, cost $4,000,000. The real estate belonging to the city is worth $2,000,000, the bonded debt
+is only $400,000 and the assessed valuation of Denver is $37,500,000. The commerce of Denver is now
+annually not less than one hundred millions of dollars. Denver is situated at the junction of Cherry
+Creek and the Platte River, and in addition to being the Capital of the State, is the county seat of
+Arapahoe County. All the railroads which enter Denver land their passengers at the Union Depot, a
+massive and handsome edifice of native stone. The street leading from the main entrance of the
+station up town is Seventeenth Street, and on this just outside of the depot park is situated the
+central station of the City Street Railway Co. All the main lines of cars centre here, and should
+the traveler wish to reach some place in town by this means, a word of inquiry of the agent in the
+waiting room will elicit full information as to which line to take. The street and cable cars pass
+directly by the leading hotels and radiate to all points of the city. On the town-ward side of the
+Union Depot are the carriage stands, and if arrangements for transportation have not already been
+made on the train, with the carriage company's agent, before reaching the city, a carriage can be
+engaged here. Prices are regulated by ordinance and extortion prohibited by law. There are many
 objects of interest to see in Denver : The smelters, the public buildings, the Grand Opera
 House—which is the handsomest in the world with the sole exception of the Grand Opera House in
 Paris,—the system of irrigation, the magnificent private residences, the homes of mining princes and
