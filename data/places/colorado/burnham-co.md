@@ -5,7 +5,7 @@ region: [Colorado]
 lat: 39.7225743
 lon: -105.0016459
 coords_source: OpenStreetMap Node 7330668366
-precision: unknown
+precision: approximate
 category: depot
 status: unknown
 status_summary:
