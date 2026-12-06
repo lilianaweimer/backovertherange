@@ -190,32 +190,49 @@ To move a file on github.com, open it, click the pencil, and type the folder in 
 
 **Illustrations:** each collection is a `.yml` file in `data/illustrations/`. Each book gets its own
 file named after the guide id (e.g. `wood-1889.yml`), and every engraving is listed **once**, in its
-book's file. To also show it in another collection (like `karst.yml`, or a group such as engravings
-after Moran), add `also_in:` with that collection's file name. A collection like `karst.yml` can
-have no items of its own and just gather the tagged ones.
+book's file.
+
+Write the names signed on a plate under `signed:` and the firms stamped on it under `stamped:`, as
+many as it has. A collection that names them under `gathers:` (like `karst.yml`) then picks up every
+matching engraving from every book on its own. "H.H." and "H. H." match, and so do "Karst" and
+"KARST". On the site each name links to the collection that gathers it.
 
 ```yaml
 # data/illustrations/wood-1889.yml
 title: Illustrations in Over the Range
 guide: wood-1889 # every item below is from this book
 items:
-  - title: Over the Range
-    file: engravings/wood-1889/frontispiece.webp
-    page: frontispiece
-  - title: Garden of the Gods
-    file: engravings/wood-1889/garden-of-the-gods.webp
-    page: 53
-    place: garden-of-the-gods-co
-    artist: Karst
-    also_in: [karst, moran]
+  - title: Wagon Wheel Gap
+    file: engravings/wood-1889/078-wagon-wheel-gap.webp
+    page: 78
+    place: wagon-wheel-gap-co
+    material: wood
+    signed: [Karst, Moran]
+  - title: Manitou Springs and Pike's Peak
+    file: engravings/wood-1889/024-manitou-springs-and-pikes-peak.webp
+    page: 24
+    stamped: "A. H. Pugh Printing Co., Cincinnati" # quotes, because of the comma
 ```
 
+```yaml
+# data/illustrations/karst.yml
+title: The Karst engravings
+gathers:
+  signed: [Karst] # every engraving signed Karst, from any book
+items: []
+```
+
+- `signed:` and `stamped:` take one name (`signed: Karst`) or a list (`signed: [Karst, Moran]`). Put
+  a name that has a comma in quotes, or it is read as two names.
+- `gathers:` takes `signed:`, `stamped:` or both. A collection for H.H. would be a new file,
+  `hh.yml`, with `gathers: {signed: [H.H.]}`.
+- `also_in: [some-collection]` still works for a hand-picked group that no name ties together. It
+  must name an existing file in `data/illustrations/`, or the check fails.
 - `place:` is optional. With it, the illustration also shows on that place's page and in its map
   popup (once, however many collections it's in). Without it (a frontispiece, a vignette), it shows
   only on its collections' pages.
 - `page:` can be a number (`53`, `xii`) or a word (`frontispiece`, `facing p. 40`), shown as
   written.
-- `also_in:` must name an existing file in `data/illustrations/`, or the check fails.
 - Images can be `.jpg`, `.png` or `.webp`, in `site/images/` or a subfolder of it.
 - Clicking a picture opens it large, with the arrows stepping through the others on that page. Each
   one gets its own link, made from its file name

@@ -505,7 +505,10 @@ def last_updated():
 
 def load_illustrations(guides, places):
     """One file per collection. An item is listed once, in its home file (usually its book's),
-    and can be gathered into other collections with also_in: [karst, moran]."""
+    and can be gathered into other collections with also_in: [karst, moran].
+    An item can list the names signed on it (signed: [Karst, Moran]) and the firms stamped on it
+    (stamped: [A. H. Pugh Printing Co.]). A collection with gathers: {signed: [Karst]} picks up every
+    item signed Karst on its own, with no also_in needed."""
     collections = []
     folder = DATA / "illustrations"
     for path in sorted(folder.glob("*.yml")) if folder.exists() else []:
@@ -527,6 +530,10 @@ def load_illustrations(guides, places):
         if default_guide and default_guide not in guides:
             problem(path, f"guide '{default_guide}' is not in data/guides.yml.")
             default_guide = ""
+        gathers = raw.get("gathers") or {}
+        if not isinstance(gathers, dict) or set(gathers) - {"signed", "stamped"}:
+            problem(path, "'gathers' takes signed: and/or stamped:, e.g. gathers: {signed: [Karst]}.")
+            gathers = {}
         items = []
         for i, it in enumerate(raw.get("items") or [], start=1):
             if not isinstance(it, dict) or not plain(it.get("title")):
@@ -536,6 +543,8 @@ def load_illustrations(guides, places):
             if gid and gid not in guides:
                 problem(path, f"item '{plain(it.get('title'))}': guide '{gid}' is not in data/guides.yml.")
                 gid = ""
+            if "artist" in it:
+                problem(path, f"item '{plain(it.get('title'))}': use signed: instead of artist:.")
             if pid and pid not in places:
                 problem(path, f"item '{plain(it.get('title'))}': place '{pid}' has no file in data/places/.")
                 pid = ""
@@ -546,7 +555,8 @@ def load_illustrations(guides, places):
                 "page": plain(it.get("page")),
                 "place": pid,
                 "material": plain(it.get("material")),
-                "artist": plain(it.get("artist")),
+                "signed": dedupe(as_list(it.get("signed"))),
+                "stamped": as_list(it.get("stamped")),
                 "home": cid,
                 "also_in": [c for c in as_list(it.get("also_in")) if c != cid],
             })
@@ -558,6 +568,7 @@ def load_illustrations(guides, places):
             "intro_html": to_html(plain(raw.get("intro"))),
             "cover": check_image(path, raw.get("cover")),
             "items": items,
+            "gathers": {k: as_list(gathers.get(k)) for k in ("signed", "stamped") if as_list(gathers.get(k))},
             "_path": path,
         })
 
@@ -572,9 +583,38 @@ def load_illustrations(guides, places):
                     continue
                 if not any(x is it for x in by_id[other]["items"]):
                     by_id[other]["items"].append(it)
+
+    # Collections that gather by name pick up every item signed or stamped with one of their names.
+    # "H.H." and "H. H." count as the same name; so do "Karst" and "KARST".
+    home_items = [it for c in collections for it in c["items"] if it["home"] == c["id"]]
+    for c in collections:
+        for key, names in c["gathers"].items():
+            wanted = {name_key(n) for n in names}
+            for it in home_items:
+                if any(name_key(n) in wanted for n in it[key]) and not any(x is it for x in c["items"]):
+                    c["items"].append(it)
+
+    # Each name on an item links to the collection that gathers it, when there is one.
+    gathered_by = {(key, name_key(n)): c["id"] for c in collections for key, names in c["gathers"].items() for n in names}
+    for it in home_items:
+        for key in ("signed", "stamped"):
+            it[key] = [{"name": n, "collection": gathered_by.get((key, name_key(n)), "")} for n in it[key]]
     for c in collections:
         del c["_path"]
     return collections
+
+
+def name_key(name):
+    """A name for matching: lowercase, letters and numbers only."""
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+def dedupe(names):
+    out = []
+    for n in names:
+        if name_key(n) not in {name_key(x) for x in out}:
+            out.append(n)
+    return out
 
 
 def guide_list_markdown(guides):
