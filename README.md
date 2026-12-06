@@ -405,6 +405,36 @@ site/images/categories/bridge.svg
 The map key and the filter buttons list every category that a place uses, A to Z, with "Other" last,
 so nothing else needs to change.
 
+### Filters and sorting
+
+The map and the Places page share one set of filters and one "Sort by" menu, so a choice made on one
+page still holds on the other. The controls are written once, in `site/index.html` (the
+`filter-panel` and `count-row` blocks), and `site/app.js` moves them onto the Places page when it
+opens and back beside the map when you leave.
+
+- The "Today" menu lists every status in `STATUS_LABELS` with how many places have it, such as
+  "Thriving (12)", so a new status shows up there by itself.
+- "Order in the guide" sorts by each place's first page in the book picked under "Book". With no
+  book picked it uses the only book in the list, or asks you to pick one when there are several.
+- A to Z keeps sub-places indented under their town. When a filter matches a sub-place but not its
+  town, the town still shows, faded, so you can see where the sub-place is. Other sorts list
+  sub-places on their own, with an "In Pueblo" line.
+
+To add a sort, add an `<option>` to the `sort` menu in `site/index.html` and a matching branch in
+`sortPlaces()` in `site/app.js`:
+
+```html
+<!-- site/index.html -->
+<option value="category">Kind of place</option>
+```
+
+```js
+// site/app.js, inside sortPlaces()
+} else if (sort === "category") {
+  sorted.sort((first, second) => first.category.localeCompare(second.category));
+}
+```
+
 ## Finding more guides
 
 US works published in 1930 or earlier are in the public domain. Good places to look:

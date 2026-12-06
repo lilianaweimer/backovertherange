@@ -64,64 +64,81 @@
         <aside class="map-side">
           <h1>Explore the map</h1>
           <p class="intro" id="intro" hidden></p>
-          <label class="field"
-            >Search a place, then or now
-            <input id="search" type="search" placeholder="Denver, Pueblo…" />
-          </label>
-          <div class="field-grid">
-            <label class="field"
-              >Kind of book
-              <select id="f-kind">
-                <option value="">All kinds</option>
-              </select></label
-            >
-            <label class="field"
-              >Book
-              <select id="f-guide">
-                <option value="">All books</option>
-              </select></label
-            >
-          </div>
-          <fieldset class="category-filter">
-            <legend>Kind of place</legend>
-            <div id="f-category" class="category-buttons"></div>
-          </fieldset>
-          <details class="more-filters" id="more-filters">
-            <summary>More filters <span id="more-count" class="more-count"></span></summary>
-            <div class="field-grid">
+          <!-- The filters and sort are shared: this same panel moves onto the Places page. -->
+          <div id="filter-panel" class="filter-panel">
+            <div class="filter-row">
+              <label class="field filter-search"
+                >Search a place, then or now
+                <input id="search" type="search" placeholder="Denver, Pueblo…" />
+              </label>
+              <label class="field"
+                >Kind of book
+                <select id="f-kind">
+                  <option value="">All kinds</option>
+                </select></label
+              >
+              <label class="field"
+                >Book
+                <select id="f-guide">
+                  <option value="">All books</option>
+                </select></label
+              >
               <label class="field"
                 >Today
                 <select id="f-status">
                   <option value="">Any status</option>
                 </select></label
               >
-              <label class="field"
-                >Theme
-                <select id="f-tag">
-                  <option value="">Any theme</option>
-                </select></label
-              >
-              <label class="field"
-                >Published
-                <select id="f-era">
-                  <option value="">Any year</option>
-                </select></label
-              >
             </div>
-            <fieldset class="checks">
-              <legend>Show on the map</legend>
-              <label><input type="checkbox" id="f-illus" /> Only places with illustrations</label>
-              <label><input type="checkbox" id="f-visited" /> Only places I’ve visited</label>
-              <label
-                ><input type="checkbox" id="f-empty" /> Include places with no guide entries
-                yet</label
-              >
+            <fieldset class="category-filter">
+              <legend>Kind of place</legend>
+              <div id="f-category" class="category-buttons"></div>
             </fieldset>
-          </details>
-          <p class="count">
-            <span id="count" aria-live="polite"></span> <span class="sep">·</span>
-            <button type="button" class="linkish" id="clear">Clear filters</button>
-          </p>
+            <details class="more-filters" id="more-filters">
+              <summary>More filters <span id="more-count" class="more-count"></span></summary>
+              <div class="field-grid">
+                <label class="field"
+                  >Theme
+                  <select id="f-tag">
+                    <option value="">Any theme</option>
+                  </select></label
+                >
+                <label class="field"
+                  >Published
+                  <select id="f-era">
+                    <option value="">Any year</option>
+                  </select></label
+                >
+              </div>
+              <fieldset class="checks">
+                <legend>Show</legend>
+                <label><input type="checkbox" id="f-illus" /> Only places with illustrations</label>
+                <label><input type="checkbox" id="f-visited" /> Only places I’ve visited</label>
+                <label
+                  ><input type="checkbox" id="f-empty" /> Include places with no guide entries
+                  yet</label
+                >
+              </fieldset>
+            </details>
+          </div>
+          <div id="count-row" class="count-row">
+            <p class="count">
+              <span id="count" aria-live="polite"></span> <span class="sep">·</span>
+              <button type="button" class="linkish" id="clear">Clear filters</button>
+            </p>
+            <label class="sort-by"
+              >Sort by
+              <select id="sort">
+                <option value="name">A to Z</option>
+                <option value="guide">Order in the guide</option>
+                <option value="region">Region</option>
+                <option value="status">Today</option>
+              </select></label
+            >
+            <p id="sort-note" class="sort-note" hidden>
+              Pick a book above to put the list in that book’s page order.
+            </p>
+          </div>
           <ol id="list" class="place-list"></ol>
         </aside>
         <div class="map-wrap">

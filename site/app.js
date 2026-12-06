@@ -103,15 +103,15 @@ function childrenOf(id) {
   return kidsByParent[id] || [];
 }
 function ancestors(place) {
-  const out = [];
+  const chain = [];
   for (
     let ancestor = places[place.parent];
-    ancestor && out.length < 50;
+    ancestor && chain.length < 50;
     ancestor = places[ancestor.parent]
   ) {
-    out.unshift(ancestor);
+    chain.unshift(ancestor);
   }
-  return out;
+  return chain;
 }
 const inParent = (place) =>
   place.parent && places[place.parent] ? `In ${places[place.parent].name}` : "";
@@ -149,7 +149,7 @@ function byGuide(place) {
     }
     groups.get(entry.guide).push(entry);
   }
-  return [...groups].map(([gid, entries]) => ({ guide: guides[gid], entries }));
+  return [...groups].map(([guideId, entries]) => ({ guide: guides[guideId], entries }));
 }
 // "p. 11", or "pp. 11, 17–22" for several entries in one guide.
 function pagesText(entries) {
@@ -335,7 +335,7 @@ function zoomable(item) {
 let zoomAt = -1,
   zoomPushed = false, // true when opening it added a step to the browser's history
   zoomBackTo = null;
-const zoomDlg = () => $("lightbox");
+const zoomDialog = () => $("lightbox");
 
 // The address of this page with ?view= set to 'key' (or removed when key is empty).
 function hashWith(key) {
@@ -381,20 +381,20 @@ function fillZoom(index) {
 
 // Open the large view at the picture named 'key', or close it when there's none.
 function showZoom(key) {
-  const dlg = zoomDlg();
+  const dialog = zoomDialog();
   const index = key ? zoomList.findIndex((shown) => shown.key === key) : -1;
   if (index < 0) {
     zoomPushed = false;
-    if (dlg.open) {
-      dlg.close();
+    if (dialog.open) {
+      dialog.close();
     }
     return;
   }
   fillZoom(index);
-  if (!dlg.open) {
+  if (!dialog.open) {
     zoomBackTo = document.activeElement;
     document.body.classList.add("lb-open");
-    dlg.showModal();
+    dialog.showModal();
     $("lb-close").focus();
   }
 }
@@ -438,59 +438,59 @@ function setUpZoom() {
       </div>
     </dialog>`,
   );
-  const dlg = zoomDlg();
+  const dialog = zoomDialog();
   $("lb-close").addEventListener("click", closeZoom);
   $("lb-prev").addEventListener("click", () => stepZoom(-1));
   $("lb-next").addEventListener("click", () => stepZoom(1));
   // Esc
-  dlg.addEventListener("cancel", (ev) => {
-    ev.preventDefault();
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
     closeZoom();
   });
   // A click on the dimmed area around the picture closes it.
-  dlg.addEventListener("click", (ev) => {
-    if (ev.target === dlg || ev.target.classList.contains("lb-stage")) {
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog || event.target.classList.contains("lb-stage")) {
       closeZoom();
     }
   });
-  dlg.addEventListener("keydown", (ev) => {
-    if (ev.key === "Tab") {
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") {
       // Keep the keyboard inside the large view until it's closed.
-      const stops = [...dlg.querySelectorAll("button, a[href]")].filter(
-        (el) => !el.hidden && el.offsetParent,
+      const stops = [...dialog.querySelectorAll("button, a[href]")].filter(
+        (stop) => !stop.hidden && stop.offsetParent,
       );
       const first = stops[0],
         last = stops[stops.length - 1];
-      if (ev.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && document.activeElement === first) {
         last.focus();
-        ev.preventDefault();
-      } else if (!ev.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+      } else if (!event.shiftKey && document.activeElement === last) {
         first.focus();
-        ev.preventDefault();
+        event.preventDefault();
       }
       return;
     }
-    if (ev.altKey || ev.ctrlKey || ev.metaKey) {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
-    if (ev.key === "ArrowLeft") {
+    if (event.key === "ArrowLeft") {
       stepZoom(-1);
-    } else if (ev.key === "ArrowRight") {
+    } else if (event.key === "ArrowRight") {
       stepZoom(1);
     } else {
       return;
     }
-    ev.preventDefault();
+    event.preventDefault();
   });
   // Swipe left or right on a phone.
   let touch = null;
-  dlg.addEventListener(
+  dialog.addEventListener(
     "touchstart",
-    (ev) => (touch = ev.touches.length === 1 ? ev.touches[0] : null),
+    (event) => (touch = event.touches.length === 1 ? event.touches[0] : null),
     { passive: true },
   );
-  dlg.addEventListener("touchend", (ev) => {
-    const endTouch = ev.changedTouches[0];
+  dialog.addEventListener("touchend", (event) => {
+    const endTouch = event.changedTouches[0];
     if (!touch || !endTouch) {
       return;
     }
@@ -501,7 +501,7 @@ function setUpZoom() {
       stepZoom(dx < 0 ? 1 : -1);
     }
   });
-  dlg.addEventListener("close", () => {
+  dialog.addEventListener("close", () => {
     document.body.classList.remove("lb-open");
     $("lb-img").removeAttribute("src");
     // Back to the picture that was open last, if it's still on the page.
@@ -528,8 +528,8 @@ const isNew = (place) =>
   );
 
 // A guide with no entries yet is shown as coming soon.
-const guideStarted = (gid) =>
-  DATA.places.some((place) => place.entries.some((entry) => entry.guide === gid));
+const guideStarted = (guideId) =>
+  DATA.places.some((place) => place.entries.some((entry) => entry.guide === guideId));
 // How far a guide has been entered: "pp. 9–29", "Complete" or "Not started yet".
 function coverage(guide) {
   if (guide.complete) {
@@ -663,6 +663,17 @@ function fillSelect(id, pairs) {
   }
 }
 
+// The filters shared by the map and the Places list, by the ids in index.html.
+const FILTER_MENUS = ["f-kind", "f-guide", "f-status", "f-tag", "f-era"];
+const FILTER_CHECKS = ["f-illus", "f-visited", "f-empty"];
+// The ones folded away under "More filters".
+const FOLDED_FILTERS = ["f-tag", "f-era", ...FILTER_CHECKS];
+
+// How many of these filters are in use: a menu with a choice, or a ticked box.
+function filtersInUse(ids) {
+  return ids.filter((id) => (FILTER_CHECKS.includes(id) ? $(id).checked : $(id).value)).length;
+}
+
 // Kinds of place picked with the buttons; none picked shows every kind.
 const chosenCategories = new Set();
 function setUpCategoryButtons() {
@@ -729,7 +740,14 @@ function setUpFilters() {
   if (hints.length) {
     $("search").placeholder = hints.join(", ") + "…";
   }
-  fillSelect("f-status", Object.entries(STATUS_LABELS));
+  // "Thriving (12)": each status with how many places have it.
+  fillSelect(
+    "f-status",
+    Object.entries(STATUS_LABELS).map(([status, text]) => [
+      status,
+      `${text} (${DATA.places.filter((place) => place.status === status).length})`,
+    ]),
+  );
   fillSelect(
     "f-tag",
     [...new Set(DATA.places.flatMap((place) => place.tags))].sort().map((tag) => [tag, label(tag)]),
@@ -747,32 +765,31 @@ function setUpFilters() {
     clearTimeout(typing);
     typing = setTimeout(applyFilters, 150);
   });
-  for (const id of [
-    "f-kind",
-    "f-guide",
-    "f-status",
-    "f-tag",
-    "f-era",
-    "f-illus",
-    "f-visited",
-    "f-empty",
-  ]) {
+  for (const id of [...FILTER_MENUS, ...FILTER_CHECKS, "sort"]) {
     $(id).addEventListener("input", applyFilters);
   }
   $("clear").addEventListener("click", () => {
-    for (const id of ["search", "f-kind", "f-guide", "f-status", "f-tag", "f-era"]) {
-      $(id).value = "";
-    }
-    $("f-illus").checked = $("f-visited").checked = $("f-empty").checked = false;
-    clearCategoryButtons();
+    clearFilters();
     applyFilters();
   });
-  $("list").addEventListener("click", (ev) => {
-    const button = ev.target.closest("button[data-id]");
+  $("list").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-id]");
     if (button) {
       showOnMap(button.dataset.id);
     }
   });
+}
+
+// Clear every filter. The sort stays as it is.
+function clearFilters() {
+  $("search").value = "";
+  for (const id of FILTER_MENUS) {
+    $(id).value = "";
+  }
+  for (const id of FILTER_CHECKS) {
+    $(id).checked = false;
+  }
+  clearCategoryButtons();
 }
 
 function matches(place) {
@@ -830,9 +847,7 @@ function matches(place) {
 }
 
 function applyFilters() {
-  const shown = DATA.places
-    .filter(matches)
-    .sort((first, second) => first.name.localeCompare(second.name));
+  const shown = sortPlaces(DATA.places.filter(matches));
   if (cluster) {
     // Only touch the markers that change, and in bulk: redrawing thousands one by one is slow.
     const want = new Set(shown.map((place) => markers[place.id]));
@@ -848,10 +863,7 @@ function applyFilters() {
     onMap = want;
   }
   // Say how many of the folded-away filters are in use, so a hidden filter is never a surprise.
-  const hiddenOn =
-    ["f-status", "f-tag", "f-era"].filter((id) => $(id).value).length +
-    ["f-illus", "f-visited", "f-empty"].filter((id) => $(id).checked).length;
-  $("more-count").textContent = hiddenOn ? `(${hiddenOn} on)` : "";
+  $("more-count").textContent = onCount(filtersInUse(FOLDED_FILTERS));
   const bookCount = new Set(shown.flatMap(placeGuides)).size;
   // "42 places with passages · 16 mentioned by name · 1 book"
   const withPassage = shown.filter((place) => place.entries.some(hasPassage)).length;
@@ -874,7 +886,65 @@ function applyFilters() {
       <span class="meta">${place.entries.length ? citeAll(place) : "No guide entries yet"}</span>
     </button></li>`,
       )
-      .join("") || `<li class="empty">No places match. Try clearing a filter.</li>`;
+      .join("") || `<li class="empty">${NO_MATCH}</li>`;
+  if ($("places-table")) {
+    showPlacesRows(shown);
+  }
+}
+
+const NO_MATCH = "No places match. Try clearing a filter.";
+// "(2 on)" beside a folded set of filters, so a hidden filter is never a surprise.
+function onCount(count) {
+  return count ? `(${count} on)` : "";
+}
+
+// ---- Sorting the places ----------------------------------------------------------
+
+const byName = (first, second) => first.name.localeCompare(second.name);
+// The book whose pages "Order in the guide" follows: the one picked, or the only one listed.
+function sortingBook(shown) {
+  if ($("f-guide").value) {
+    return $("f-guide").value;
+  }
+  const books = new Set(shown.flatMap(placeGuides));
+  return books.size === 1 ? [...books][0] : "";
+}
+// The first page a place is on in a book (places not in it go last).
+function firstPageIn(place, book) {
+  const pages = place.entries
+    .filter((entry) => entry.guide === book)
+    .map((entry) => firstNum(entry.page));
+  return pages.length ? Math.min(...pages) : Number.MAX_SAFE_INTEGER;
+}
+const STATUS_ORDER = Object.keys(STATUS_LABELS);
+// Puts the places in the order picked under "Sort by", A to Z within each group.
+function sortPlaces(shown) {
+  const sort = $("sort").value;
+  const sorted = [...shown].sort(byName);
+  const book = sortingBook(shown);
+  $("sort-note").hidden = sort !== "guide" || Boolean(book);
+  if (sort === "guide" && book) {
+    sorted.sort((first, second) => firstPageIn(first, book) - firstPageIn(second, book));
+  } else if (sort === "region") {
+    sorted.sort((first, second) => (first.region || "").localeCompare(second.region || ""));
+  } else if (sort === "status") {
+    sorted.sort(
+      (first, second) => STATUS_ORDER.indexOf(first.status) - STATUS_ORDER.indexOf(second.status),
+    );
+  }
+  return sorted;
+}
+
+// ---- Moving the shared filters ----------------------------------------------------
+
+// The map and the Places list share one set of filters, so a choice made on one page holds on
+// the other. These put the panel on the Places page, or back beside the map.
+function moveFiltersTo(panelHolder, countHolder) {
+  panelHolder.append($("filter-panel"));
+  countHolder.append($("count-row"));
+}
+function moveFiltersHome() {
+  $("list").before($("filter-panel"), $("count-row"));
 }
 
 function showOnMap(id) {
@@ -901,6 +971,7 @@ function showOnMap(id) {
 }
 
 function showMap(params) {
+  moveFiltersHome();
   $("map-page").hidden = false;
   $("page").innerHTML = "";
   if (!map) {
@@ -908,11 +979,9 @@ function showMap(params) {
   }
   map.invalidateSize();
   if (params.get("guide") && guides[params.get("guide")]) {
-    for (const id of ["search", "f-kind", "f-status", "f-tag", "f-era"]) {
-      $(id).value = "";
-    }
-    $("f-illus").checked = $("f-visited").checked = false;
-    clearCategoryButtons();
+    const showEmpty = $("f-empty").checked;
+    clearFilters();
+    $("f-empty").checked = showEmpty;
     $("f-guide").value = params.get("guide");
     applyFilters();
   }
@@ -1124,60 +1193,96 @@ function placePage(id) {
 const FIRST_ROWS = 150;
 let laterRows = [];
 function addLaterRows() {
-  const body = document.querySelector("#places-table tbody");
+  const body = $("places-rows");
   if (!body || !laterRows.length) {
     return;
   }
-  const query = ($("places-search")?.value || "").trim().toLowerCase();
   body.insertAdjacentHTML("beforeend", laterRows.splice(0, 400).join(""));
-  if (query) {
-    for (const tr of body.rows) {
-      tr.hidden = !tr.dataset.names.includes(query);
-    }
-  }
   if (laterRows.length) {
     setTimeout(addLaterRows, 0);
   }
 }
-function placesPage() {
-  // A to Z, with each place's sub-places right under it, indented.
-  const sorted = [];
+
+// One row of the Places table. depth indents a sub-place under its town; a faded row is a town
+// that doesn't match the filters itself but holds a place that does.
+function placeRow(place, depth = 0, faded = false) {
+  const indent = depth ? ` class="sub" style="padding-left:${0.6 + 1.2 * depth}em"` : "";
+  const subMark = depth ? '<span class="sub-mark" aria-hidden="true">↳ </span>' : "";
+  // Out of A-to-Z order, a sub-place says which town it is in.
+  const parentLine =
+    !depth && inParent(place) ? `<span class="meta in-parent">${esc(inParent(place))}</span>` : "";
+  return `<tr${faded ? ' class="faded-row"' : ""}>
+    <td${indent}>${subMark}${placeBadge(place)}${placeLink(place)}${newBadge(place)}${place.visited ? ' <span class="visited small">Visited</span>' : ""}${parentLine}</td>
+    <td>${esc(place.region)}</td>
+    <td>${place.entries.length ? citeAll(place, "<br>") : '<span class="meta">None yet</span>'}</td>
+    <td>${statusBadge(place)}</td></tr>`;
+}
+
+// A to Z keeps each place's sub-places right under it, indented. Other sorts list them flat.
+function placesRows(shown) {
+  if ($("sort").value !== "name") {
+    return shown.map((place) => placeRow(place));
+  }
+  const matched = new Set(shown.map((place) => place.id));
+  const holdsMatch = new Set(
+    shown.flatMap((place) => ancestors(place).map((ancestor) => ancestor.id)),
+  );
+  const rows = [];
   const add = (place, depth) => {
-    sorted.push({ ...place, depth });
-    for (const kid of childrenOf(place.id)) {
+    if (matched.has(place.id) || holdsMatch.has(place.id)) {
+      rows.push(placeRow(place, depth, !matched.has(place.id)));
+    }
+    for (const child of childrenOf(place.id)) {
       if (depth < 50) {
-        add(kid, depth + 1);
+        add(child, depth + 1);
       }
     }
   };
   for (const place of DATA.places
     .filter((place) => !place.parent || !places[place.parent])
-    .sort((first, second) => first.name.localeCompare(second.name))) {
+    .sort(byName)) {
     add(place, 0);
   }
-  const rows = sorted.map(
-    (
-      place,
-    ) => `<tr data-names="${esc([place.name, place.region, ...place.former_names, ...place.entries.map((entry) => entry.name_in_guide), ...ancestors(place).map((ancestor) => ancestor.name)].join(" ").toLowerCase())}">
-        <td${place.depth ? ` class="sub" style="padding-left:${0.6 + 1.2 * place.depth}em"` : ""}>${place.depth ? '<span class="sub-mark" aria-hidden="true">↳ </span>' : ""}${placeBadge(place)}${placeLink(place)}${newBadge(place)}${place.visited ? ' <span class="visited small">Visited</span>' : ""}</td>
-        <td>${esc(place.region)}</td>
-        <td>${place.entries.length ? citeAll(place, "<br>") : '<span class="meta">None yet</span>'}</td>
-        <td>${statusBadge(place)}</td></tr>`,
-  );
+  return rows;
+}
+
+function showPlacesRows(shown) {
+  const rows = placesRows(shown);
   // Draw the first rows now and the rest just after, so a long list opens quickly.
+  $("places-rows").innerHTML =
+    rows.slice(0, FIRST_ROWS).join("") || `<tr><td colspan="4" class="empty">${NO_MATCH}</td></tr>`;
   laterRows = rows.slice(FIRST_ROWS);
   if (laterRows.length) {
     setTimeout(addLaterRows, 0);
   }
+  $("filter-on").textContent = onCount(
+    filtersInUse([...FILTER_MENUS, ...FILTER_CHECKS]) +
+      ($("search").value.trim() ? 1 : 0) +
+      (chosenCategories.size ? 1 : 0),
+  );
+}
+
+// Moves the shared filters onto the Places page. The box starts folded on a phone.
+function showPlacesFilters() {
+  moveFiltersTo($("filter-slot"), $("count-slot"));
+  $("filter-box").open = window.innerWidth > 760;
+  applyFilters();
+}
+
+function placesPage() {
   return `
     <h1>Places</h1>
-    <p class="lede">Every place on the map, A to Z, with places inside a town listed under it. ${plural(sorted.length, "place")} so far.</p>
-    <label class="field narrow">Search <input type="search" id="places-search" placeholder="Name, then or now"></label>
+    <p class="lede">Every place on the map, ${DATA.places.length} so far. The filters and sort here are the same ones <a href="#/">the map</a> uses.</p>
+    <details class="filter-box" id="filter-box">
+      <summary>Filter places <span id="filter-on" class="more-count"></span></summary>
+      <div id="filter-slot"></div>
+    </details>
+    <div id="count-slot"></div>
     <table class="table" id="places-table">
       <thead><tr><th>Place</th><th>Region</th><th>In the guides</th><th>Today</th></tr></thead>
-      <tbody>${rows.slice(0, FIRST_ROWS).join("")}</tbody>
+      <tbody id="places-rows"></tbody>
     </table>
-    ${sorted.length ? "" : underConstruction("Places are being added.")}`;
+    ${DATA.places.length ? "" : underConstruction("Places are being added.")}`;
 }
 
 function guidesPage() {
@@ -1207,10 +1312,10 @@ function guidesPage() {
 }
 
 // Each place in a guide once, at its first page; 'rest' holds any later entries.
-function placesIn(gid) {
+function placesIn(guideId) {
   return DATA.places
     .map((place) => {
-      const [entry, ...rest] = place.entries.filter((candidate) => candidate.guide === gid);
+      const [entry, ...rest] = place.entries.filter((candidate) => candidate.guide === guideId);
       return entry && { place, entry, rest };
     })
     .filter(Boolean)
@@ -1293,12 +1398,16 @@ function comparePage(params) {
     ),
   ].sort();
   const tags = [...new Set(DATA.places.flatMap((place) => place.tags))].sort();
-  const opt = (value, text, selected) =>
+  const option = (value, text, selected) =>
     `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(text)}</option>`;
-  const gOpt = (selected) =>
+  const guideOptions = (selected) =>
     DATA.guides
       .map((guide) =>
-        opt(guide.id, `${surname(guide.author)}, ${guide.short_title} (${guide.year})`, selected),
+        option(
+          guide.id,
+          `${surname(guide.author)}, ${guide.short_title} (${guide.year})`,
+          selected,
+        ),
       )
       .join("");
 
@@ -1318,11 +1427,11 @@ function comparePage(params) {
     );
 
   const count = (statuses) => rows.filter((place) => statuses.includes(place.status)).length;
-  const cell = (place, gid) => {
-    const entry = place.entries.find((candidate) => candidate.guide === gid);
+  const cell = (place, guideId) => {
+    const entry = place.entries.find((candidate) => candidate.guide === guideId);
     return entry
-      ? `${entry.mention && !entry.summary ? `<span class="meta">Mentioned by name</span>` : `<q>${esc(snippet(entry, 140))}</q>`} <span class="meta">${esc(pagesText(place.entries.filter((candidate) => candidate.guide === gid)))}</span>`
-      : guides[gid].complete
+      ? `${entry.mention && !entry.summary ? `<span class="meta">Mentioned by name</span>` : `<q>${esc(snippet(entry, 140))}</q>`} <span class="meta">${esc(pagesText(place.entries.filter((candidate) => candidate.guide === guideId)))}</span>`
+      : guides[guideId].complete
         ? `<span class="meta">Not in this guide</span>`
         : `<span class="meta" title="Not found in the pages entered so far">—</span>`;
   };
@@ -1342,10 +1451,10 @@ function comparePage(params) {
     <h1>Then and now</h1>
     <p class="lede">Line the guides up against each other and against today. Every row links to the full entry.</p>
     <form class="compare-form" id="compare-form">
-      <label class="field">Compare <select name="a">${gOpt(guideA)}</select></label>
-      <label class="field">with <select name="b">${opt("today", "Today", guideB)}${gOpt(guideB)}</select></label>
-      <label class="field">Places <select name="region">${opt("", "Everywhere", region)}${regions.map((regionName) => opt(regionName, regionName, region)).join("")}</select></label>
-      <label class="field">Theme <select name="tag">${opt("", "Any theme", tag)}${tags.map((tagName) => opt(tagName, label(tagName), tag)).join("")}</select></label>
+      <label class="field">Compare <select name="a">${guideOptions(guideA)}</select></label>
+      <label class="field">with <select name="b">${option("today", "Today", guideB)}${guideOptions(guideB)}</select></label>
+      <label class="field">Places <select name="region">${option("", "Everywhere", region)}${regions.map((regionName) => option(regionName, regionName, region)).join("")}</select></label>
+      <label class="field">Theme <select name="tag">${option("", "Any theme", tag)}${tags.map((tagName) => option(tagName, label(tagName), tag)).join("")}</select></label>
     </form>
     ${
       firstGuide
@@ -1476,8 +1585,8 @@ function textPage(name, section) {
   return `<div class="text-page${side ? " with-side" : ""}">${side}<article class="prose">${html}</article></div>`;
 }
 
-function notFound(msg = "") {
-  return `<h1>Not found</h1><p>${esc(msg)} <a href="#/">Back to the map</a>.</p>`;
+function notFound(message = "") {
+  return `<h1>Not found</h1><p>${esc(message)} <a href="#/">Back to the map</a>.</p>`;
 }
 
 // ---- Router -------------------------------------------------------------------------
@@ -1528,6 +1637,7 @@ function route() {
   }
 
   $("map-page").hidden = true;
+  moveFiltersHome();
   zoomList = [];
   currentPlace = section === "place" ? id : "";
   let html, title;
@@ -1538,9 +1648,9 @@ function route() {
         $("page").innerHTML = `<p class="panel loading">Loading ${esc(places[id].name)}…</p>`;
         const here = location.hash;
         loadPlaceDetails(id)
-          .catch((err) => {
-            places[id].loaded = err.message === "stale" ? "stale" : "failed";
-            console.error(err);
+          .catch((error) => {
+            places[id].loaded = error.message === "stale" ? "stale" : "failed";
+            console.error(error);
           })
           .then(() => location.hash === here && route());
         return;
@@ -1584,12 +1694,15 @@ function route() {
   }
   document.title = (title ? title + " · " : "") + "Back Over the Range";
   $("page").innerHTML = html;
+  if (section === "places") {
+    showPlacesFilters();
+  }
 
   // Jump to a section (#/about/contact, #/place/x/get-there) or to the top.
   const target = section === "place" ? sub : id;
-  const el = target && $(target);
-  if (el && section !== "illustrations") {
-    el.scrollIntoView({ block: "start" });
+  const element = target && $(target);
+  if (element && section !== "illustrations") {
+    element.scrollIntoView({ block: "start" });
   } else {
     window.scrollTo(0, 0);
   }
@@ -1598,19 +1711,19 @@ function route() {
 }
 
 // Page interactions that need JavaScript.
-document.addEventListener("click", (ev) => {
-  if (ev.target.closest(".skip")) {
+document.addEventListener("click", (event) => {
+  if (event.target.closest(".skip")) {
     // Jump to the content without changing the address (the router owns the #).
-    ev.preventDefault();
+    event.preventDefault();
     $("view").focus();
     return;
   }
-  const zoom = ev.target.closest("[data-zoom]");
+  const zoom = event.target.closest("[data-zoom]");
   if (zoom) {
     openZoom(Number(zoom.dataset.zoom));
     return;
   }
-  const toggle = ev.target.closest("[data-passage]");
+  const toggle = event.target.closest("[data-passage]");
   if (toggle) {
     const box = toggle.closest(".entry");
     const open = toggle.getAttribute("aria-expanded") !== "true";
@@ -1623,7 +1736,7 @@ document.addEventListener("click", (ev) => {
     }
     return;
   }
-  const copy = ev.target.closest("[data-copy]");
+  const copy = event.target.closest("[data-copy]");
   if (copy) {
     const text = copy.dataset.copy;
     const done = () => {
@@ -1637,16 +1750,8 @@ document.addEventListener("click", (ev) => {
     }
   }
 });
-document.addEventListener("input", (ev) => {
-  if (ev.target.id === "places-search") {
-    const query = ev.target.value.trim().toLowerCase();
-    for (const tr of document.querySelectorAll("#places-table tbody tr")) {
-      tr.hidden = query && !tr.dataset.names.includes(query);
-    }
-  }
-});
-document.addEventListener("change", (ev) => {
-  const form = ev.target.closest("#compare-form");
+document.addEventListener("change", (event) => {
+  const form = event.target.closest("#compare-form");
   if (form) {
     location.hash = "#/compare?" + new URLSearchParams(new FormData(form)).toString();
   }
@@ -1665,11 +1770,11 @@ function showFrame(data) {
     $("intro").textContent = site.intro;
     $("intro").hidden = false;
   }
-  $("marquee-pause").addEventListener("click", (ev) => {
+  $("marquee-pause").addEventListener("click", (event) => {
     const paused = $("marquee").classList.toggle("paused");
-    ev.currentTarget.setAttribute("aria-pressed", String(paused));
-    ev.currentTarget.firstElementChild.textContent = paused ? "▶" : "⏸";
-    ev.currentTarget.lastElementChild.textContent = paused
+    event.currentTarget.setAttribute("aria-pressed", String(paused));
+    event.currentTarget.firstElementChild.textContent = paused ? "▶" : "⏸";
+    event.currentTarget.lastElementChild.textContent = paused
       ? "Play the scrolling text"
       : "Pause the scrolling text";
   });
@@ -1719,8 +1824,8 @@ function showFrame(data) {
   // Show the running total for the whole site.
   fetch(base + "/counter/TOTAL.json")
     .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
-    .then((res) => {
-      const digits = String(res.count || "").replace(/\D/g, "");
+    .then((visits) => {
+      const digits = String(visits.count || "").replace(/\D/g, "");
       if (!digits) {
         return;
       }
@@ -1756,8 +1861,8 @@ fetch("data.json")
     window.addEventListener("hashchange", route);
     route();
   })
-  .catch((err) => {
+  .catch((error) => {
     $("page").innerHTML =
-      `<p class="panel">Could not load the data (${esc(err.message)}). If you opened index.html directly, run the local preview instead (see README).</p>`;
-    console.error(err);
+      `<p class="panel">Could not load the data (${esc(error.message)}). If you opened index.html directly, run the local preview instead (see README).</p>`;
+    console.error(error);
   });
