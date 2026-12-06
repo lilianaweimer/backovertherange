@@ -151,11 +151,11 @@ def load_guides():
         problem(path, "could not be read. Check indentation: each guide starts with '- id:'.")
         return {}
     guides = {}
-    for i, g in enumerate(raw, start=1):
-        if not isinstance(g, dict):
+    for i, guide in enumerate(raw, start=1):
+        if not isinstance(guide, dict):
             problem(path, f"guide #{i} is not in the expected format.")
             continue
-        gid = plain(g.get("id"))
+        gid = plain(guide.get("id"))
         label = gid or f"guide #{i}"
         if not ID_PATTERN.match(gid):
             problem(path, f"{label}: id must be lowercase letters, numbers and dashes, e.g. wood-1889.")
@@ -163,13 +163,13 @@ def load_guides():
         if gid in guides:
             problem(path, f"{gid}: this id is used twice.")
         for field in ("title", "author", "year"):
-            if not plain(g.get(field)):
+            if not plain(guide.get(field)):
                 problem(path, f"{gid}: '{field}' is missing.")
         # Any words you like, e.g. "Railroad guide" or "Route 66 guide". Guides with
         # the same kind are grouped together, so spell it the same way each time.
-        kind = plain(g.get("kind")) or "Other"
-        color = plain(g.get("color"))
-        complete = g.get("complete", False)
+        kind = plain(guide.get("kind")) or "Other"
+        color = plain(guide.get("color"))
+        complete = guide.get("complete", False)
         if complete not in (True, False, None, ""):
             problem(path, f"{gid}: 'complete' should be true (every page has been entered) or left out.")
             complete = False
@@ -178,24 +178,24 @@ def load_guides():
             color = ""
         guides[gid] = {
             "id": gid,
-            "title": plain(g.get("title")),
-            "short_title": plain(g.get("short_title")) or plain(g.get("title")),
-            "author": plain(g.get("author")),
-            "year": plain(g.get("year")),
-            "first_published": plain(g.get("first_published")),
-            "publisher": plain(g.get("publisher")),
-            "scan_url": plain(g.get("scan_url")),
-            "hathitrust_url": plain(g.get("hathitrust_url")),
+            "title": plain(guide.get("title")),
+            "short_title": plain(guide.get("short_title")) or plain(guide.get("title")),
+            "author": plain(guide.get("author")),
+            "year": plain(guide.get("year")),
+            "first_published": plain(guide.get("first_published")),
+            "publisher": plain(guide.get("publisher")),
+            "scan_url": plain(guide.get("scan_url")),
+            "hathitrust_url": plain(guide.get("hathitrust_url")),
             "kind": kind,
             "color": color,
-            "covers": plain(g.get("covers")),
+            "covers": plain(guide.get("covers")),
             # true once every page has been entered; until then Compare shows "—" rather than
             # "Not in this guide" for places it hasn't reached.
             "complete": complete is True,
-            "cover": check_image(path, g.get("cover")),
-            "summary_html": to_html(plain(g.get("summary"))),
-            "notes": plain(g.get("notes")),
-            "read_more": read_more(path, g.get("read_more"), f"{gid}: "),
+            "cover": check_image(path, guide.get("cover")),
+            "summary_html": to_html(plain(guide.get("summary"))),
+            "notes": plain(guide.get("notes")),
+            "read_more": read_more(path, guide.get("read_more"), f"{gid}: "),
         }
     return guides
 
@@ -204,21 +204,21 @@ def as_list(value):
     if value is None or value == "":
         return []
     if isinstance(value, list):
-        return [plain(v) for v in value if plain(v)]
+        return [plain(item) for item in value if plain(item)]
     return [plain(value)]
 
 
 def load_photos(path, raw):
     photos = []
-    for i, p in enumerate(raw or [], start=1):
-        if isinstance(p, str):
-            p = {"file": p}
-        if not isinstance(p, dict) or not plain(p.get("file")):
+    for i, photo in enumerate(raw or [], start=1):
+        if isinstance(photo, str):
+            photo = {"file": photo}
+        if not isinstance(photo, dict) or not plain(photo.get("file")):
             problem(path, f"photo #{i} needs a 'file:' line, e.g. - file: tahoe-2018.jpg")
             continue
-        src = check_image(path, p.get("file"))
+        src = check_image(path, photo.get("file"))
         if src:
-            photos.append({"src": src, "caption": plain(p.get("caption"))})
+            photos.append({"src": src, "caption": plain(photo.get("caption"))})
     return photos
 
 
@@ -227,7 +227,7 @@ def load_places():
     seen = {}  # place id -> file, to catch the same name used in two folders
     # Subfolders are only for filing: the id is the file name, wherever the file sits.
     # Sorted by file name, so moving a file between folders doesn't change the order.
-    for path in sorted((DATA / "places").rglob("*.md"), key=lambda p: (p.name, p)):
+    for path in sorted((DATA / "places").rglob("*.md"), key=lambda file_path: (file_path.name, file_path)):
         pid = path.stem
         if not ID_PATTERN.match(pid):
             problem(path, "file name must be lowercase letters, numbers and dashes, e.g. seattle-wa.md.")
@@ -282,7 +282,7 @@ def load_places():
             "added": date_added(path),
             "coords_source": plain(fields.get("coords_source")),
             "photos": load_photos(path, fields.get("photos")),
-            "tags": [t.lower() for t in as_list(fields.get("tags"))],
+            "tags": [tag.lower() for tag in as_list(fields.get("tags"))],
             "notes_html": to_html(body),
             "read_more": read_more(path, fields.get("read_more"), ""),
             "entries": [],
@@ -296,40 +296,40 @@ def load_places():
 
 def link_parents(places):
     """Check each 'parent:' and give sub-places without lat/lon their parent's point."""
-    for p in places.values():
-        if p["parent"] and p["parent"] not in places:
-            problem(p["_path"], f"parent '{p['parent']}' has no file in data/places/.")
-            p["parent"] = ""
-        elif p["parent"] == p["id"]:
-            problem(p["_path"], "a place can't be its own parent.")
-            p["parent"] = ""
-    for p in places.values():
-        seen, q = {p["id"]}, p
-        while q["parent"]:
-            q = places[q["parent"]]
-            if q["id"] in seen:
-                problem(p["_path"], f"the 'parent:' lines go round in a circle through '{q['id']}'.")
-                p["parent"] = ""
+    for place in places.values():
+        if place["parent"] and place["parent"] not in places:
+            problem(place["_path"], f"parent '{place['parent']}' has no file in data/places/.")
+            place["parent"] = ""
+        elif place["parent"] == place["id"]:
+            problem(place["_path"], "a place can't be its own parent.")
+            place["parent"] = ""
+    for place in places.values():
+        seen, ancestor = {place["id"]}, place
+        while ancestor["parent"]:
+            ancestor = places[ancestor["parent"]]
+            if ancestor["id"] in seen:
+                problem(place["_path"], f"the 'parent:' lines go round in a circle through '{ancestor['id']}'.")
+                place["parent"] = ""
                 break
-            seen.add(q["id"])
-    def resolve(p, depth=0):
-        if p["lat"] is None and p["parent"] and depth < 50:
-            par = places[p["parent"]]
+            seen.add(ancestor["id"])
+    def resolve(place, depth=0):
+        if place["lat"] is None and place["parent"] and depth < 50:
+            par = places[place["parent"]]
             resolve(par, depth + 1)
             if par["lat"] is not None:
-                p["lat"], p["lon"] = par["lat"], par["lon"]
-                if p["precision"] == "exact":
-                    p["precision"] = "approximate"
-                p["coords_source"] = p["coords_source"] or f"Same point as {par['name']}"
-    for p in places.values():
-        resolve(p)
-    for p in places.values():
-        if p["lat"] is None and not problems_for(p["_path"]):
-            problem(p["_path"], "'lat' and 'lon' are missing, and its parent has none to borrow.")
+                place["lat"], place["lon"] = par["lat"], par["lon"]
+                if place["precision"] == "exact":
+                    place["precision"] = "approximate"
+                place["coords_source"] = place["coords_source"] or f"Same point as {par['name']}"
+    for place in places.values():
+        resolve(place)
+    for place in places.values():
+        if place["lat"] is None and not problems_for(place["_path"]):
+            problem(place["_path"], "'lat' and 'lon' are missing, and its parent has none to borrow.")
 
 
 def problems_for(path):
-    return any(x.startswith(f"{path.relative_to(ROOT)}:") for x in problems)
+    return any(problem.startswith(f"{path.relative_to(ROOT)}:") for problem in problems)
 
 
 PREVIEW_WORDS = 60  # a long passage without an excerpt: shows about this many words, then folds
@@ -345,12 +345,12 @@ def auto_excerpt(body):
     first = " ".join(first.split())  # rejoin the wrapped lines
     out, words = [], 0
     for sentence in SENTENCE_END.split(first):
-        n = len(sentence.split())
+        word_count = len(sentence.split())
         # Stop before going over, unless that would leave a very short preview.
-        if out and words + n > PREVIEW_WORDS and (words >= PREVIEW_WORDS / 2 or words + n > PREVIEW_WORDS * 1.5):
+        if out and words + word_count > PREVIEW_WORDS and (words >= PREVIEW_WORDS / 2 or words + word_count > PREVIEW_WORDS * 1.5):
             break
         out.append(sentence)
-        words += n
+        words += word_count
     text = " ".join(out)
     if len(text.split()) > PREVIEW_WORDS * 1.5:  # one very long sentence: cut it mid-way
         text = " ".join(text.split()[:PREVIEW_WORDS]) + "…"
@@ -358,15 +358,15 @@ def auto_excerpt(body):
 
 
 def first_page(page):
-    m = re.match(r"\s*(\d+)", str(page))
-    return int(m.group(1)) if m else 0
+    match = re.match(r"\s*(\d+)", str(page))
+    return int(match.group(1)) if match else 0
 
 
 def load_entries(guides, places):
     count = 0
     entries_dir = DATA / "entries"
     # Sorted by guide folder, then file name, so filing into subfolders doesn't change the order.
-    by_guide_then_name = lambda p: (p.relative_to(entries_dir).parts[0], p.name, p)
+    by_guide_then_name = lambda path: (path.relative_to(entries_dir).parts[0], path.name, path)
     for path in sorted(entries_dir.rglob("*.md"), key=by_guide_then_name):
         fields, body = read_markdown_file(path)
         if fields is None:
@@ -395,7 +395,7 @@ def load_entries(guides, places):
         facts = fields.get("facts") or []
         if isinstance(facts, str):
             facts = [facts]
-        if not isinstance(facts, list) or any(isinstance(f, dict) for f in facts):
+        if not isinstance(facts, list) or any(isinstance(fact, dict) for fact in facts):
             problem(path, "'facts' should be a list, one line per line of the box, each starting with '  - '. "
                           "Wrap a line in quotes if it has a ': ' in it.")
             facts = []
@@ -419,7 +419,7 @@ def load_entries(guides, places):
             "quote_html": quote_html,
             "illustration": illustration,
             "image": check_image(path, fields.get("image")) if fields.get("image") else "",
-            "facts": [plain(f) for f in facts if plain(f)],
+            "facts": [plain(fact) for fact in facts if plain(fact)],
             "added": date_added(path),  # for the NEW! badge
             "mention": mention,
         })
@@ -439,14 +439,14 @@ def split_out_details(places):
     """Move each place's long text out of the map data. Returns {place id: details}."""
     details = {}
     for place in places:
-        d = {"notes_html": place.pop("notes_html", ""), "entries": []}
-        for e in place["entries"]:
-            quote_html, excerpt_html = e.pop("quote_html"), e.pop("excerpt_html")
-            d["entries"].append({"quote_html": quote_html, "excerpt_html": excerpt_html})
-            e["has_text"] = bool(quote_html)
-            t = text_of(excerpt_html or quote_html)
-            e["snippet"] = t if len(t) <= SNIPPET else t[:SNIPPET].rsplit(" ", 1)[0]
-        details[place["id"]] = d
+        details = {"notes_html": place.pop("notes_html", ""), "entries": []}
+        for entry in place["entries"]:
+            quote_html, excerpt_html = entry.pop("quote_html"), entry.pop("excerpt_html")
+            details["entries"].append({"quote_html": quote_html, "excerpt_html": excerpt_html})
+            entry["has_text"] = bool(quote_html)
+            text = text_of(excerpt_html or quote_html)
+            entry["snippet"] = text if len(text) <= SNIPPET else text[:SNIPPET].rsplit(" ", 1)[0]
+        details[place["id"]] = details
     return details
 
 
@@ -476,13 +476,13 @@ def make_thumbnails(collections):
         target_rel = "images/thumbs/" + str(relative.with_suffix(".webp"))
         try:
             if not cached.is_file() or cached.stat().st_mtime < source.stat().st_mtime:
-                with Image.open(source) as im:
-                    if max(im.size) <= THUMB_SIZE:
+                with Image.open(source) as image:
+                    if max(image.size) <= THUMB_SIZE:
                         return src  # already small; no point making a copy
-                    im = ImageOps.exif_transpose(im)
-                    im.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.LANCZOS)
+                    image = ImageOps.exif_transpose(image)
+                    image.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.LANCZOS)
                     cached.parent.mkdir(parents=True, exist_ok=True)
-                    im.convert("RGB").save(cached, "WEBP", quality=72, method=6)
+                    image.convert("RGB").save(cached, "WEBP", quality=72, method=6)
             published = DIST / target_rel
             published.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(cached, published)
@@ -492,14 +492,14 @@ def make_thumbnails(collections):
             return src
 
     made = 0
-    for c in collections:
-        c["cover_thumb"] = thumb_for(c["cover"])
-        made += c["cover_thumb"] != c["cover"]
-        for it in c["items"]:
-            if it["home"] != c["id"]:
+    for collection in collections:
+        collection["cover_thumb"] = thumb_for(collection["cover"])
+        made += collection["cover_thumb"] != collection["cover"]
+        for item in collection["items"]:
+            if item["home"] != collection["id"]:
                 continue  # gathered from another collection; the same dict is already done
-            it["thumb"] = thumb_for(it["src"])
-            made += it["thumb"] != it["src"]
+            item["thumb"] = thumb_for(item["src"])
+            made += item["thumb"] != item["src"]
     if made:
         print(f"Thumbnails ready for {made} image(s) (up to {THUMB_SIZE}px, in images/thumbs/).")
 
@@ -516,16 +516,16 @@ def resize_images(folder):
         if path.suffix.lower() not in (".jpg", ".jpeg", ".png") or not path.is_file():
             continue
         try:
-            with Image.open(path) as im:
-                if max(im.size) <= MAX_IMAGE:
+            with Image.open(path) as image:
+                if max(image.size) <= MAX_IMAGE:
                     continue
                 before = path.stat().st_size
-                im = ImageOps.exif_transpose(im)  # phone photos store their rotation separately
-                im.thumbnail((MAX_IMAGE, MAX_IMAGE), Image.LANCZOS)
+                image = ImageOps.exif_transpose(image)  # phone photos store their rotation separately
+                image.thumbnail((MAX_IMAGE, MAX_IMAGE), Image.LANCZOS)
                 if path.suffix.lower() == ".png":
-                    im.save(path, optimize=True)
+                    image.save(path, optimize=True)
                 else:
-                    im.convert("RGB").save(path, quality=80, optimize=True, progressive=True)
+                    image.convert("RGB").save(path, quality=80, optimize=True, progressive=True)
                 shrunk.append(f"{path.name} ({before // 1024} KB -> {path.stat().st_size // 1024} KB)")
         except OSError as err:
             print(f"Note: couldn't resize {path.name}: {err}")
@@ -559,7 +559,7 @@ def load_site_settings():
         "goatcounter": code,
         "tagline": plain(fields.get("tagline")),
         "intro": plain(fields.get("intro")),
-        "marquee": [plain(m) for m in marquee if plain(m)],
+        "marquee": [plain(message) for message in marquee if plain(message)],
         "contact_email": plain(fields.get("contact_email")),
     }
 
@@ -629,33 +629,33 @@ def load_illustrations(guides, places):
         # source: one line on where the pictures come from. A book's is filled in from the guide.
         source = plain(raw.get("source"))
         if not source and kind == "book" and default_guide:
-            g = guides[default_guide]
-            source = f"{g['author']}, {g['short_title']} ({g['year']})"
+            guide = guides[default_guide]
+            source = f"{guide['author']}, {guide['short_title']} ({guide['year']})"
         items = []
-        for i, it in enumerate(raw.get("items") or [], start=1):
-            if not isinstance(it, dict) or not plain(it.get("title")):
+        for i, item in enumerate(raw.get("items") or [], start=1):
+            if not isinstance(item, dict) or not plain(item.get("title")):
                 problem(path, f"item #{i} needs at least a 'title:'.")
                 continue
-            gid, pid = plain(it.get("guide")) or default_guide, plain(it.get("place"))
+            gid, pid = plain(item.get("guide")) or default_guide, plain(item.get("place"))
             if gid and gid not in guides:
-                problem(path, f"item '{plain(it.get('title'))}': guide '{gid}' is not in data/guides.yml.")
+                problem(path, f"item '{plain(item.get('title'))}': guide '{gid}' is not in data/guides.yml.")
                 gid = ""
-            if "artist" in it:
-                problem(path, f"item '{plain(it.get('title'))}': use signed: instead of artist:.")
+            if "artist" in item:
+                problem(path, f"item '{plain(item.get('title'))}': use signed: instead of artist:.")
             if pid and pid not in places:
-                problem(path, f"item '{plain(it.get('title'))}': place '{pid}' has no file in data/places/.")
+                problem(path, f"item '{plain(item.get('title'))}': place '{pid}' has no file in data/places/.")
                 pid = ""
             items.append({
-                "title": plain(it.get("title")),
-                "src": check_image(path, it.get("file")),
+                "title": plain(item.get("title")),
+                "src": check_image(path, item.get("file")),
                 "guide": gid,
-                "page": plain(it.get("page")),
+                "page": plain(item.get("page")),
                 "place": pid,
-                "material": plain(it.get("material")),
-                "signed": dedupe(as_list(it.get("signed"))),
-                "stamped": as_list(it.get("stamped")),
+                "material": plain(item.get("material")),
+                "signed": dedupe(as_list(item.get("signed"))),
+                "stamped": as_list(item.get("stamped")),
                 "home": cid,
-                "also_in": [c for c in as_list(it.get("also_in")) if c != cid],
+                "also_in": [collection_id for collection_id in as_list(item.get("also_in")) if collection_id != cid],
             })
         collections.append({
             "id": cid,
@@ -667,39 +667,39 @@ def load_illustrations(guides, places):
             "intro_html": to_html(plain(raw.get("intro"))),
             "cover": check_image(path, raw.get("cover")),
             "items": items,
-            "gathers": {k: as_list(gathers.get(k)) for k in ("signed", "stamped") if as_list(gathers.get(k))},
+            "gathers": {kind: as_list(gathers.get(kind)) for kind in ("signed", "stamped") if as_list(gathers.get(kind))},
             "_path": path,
         })
 
     # Gather tagged items into the other collections they name, after that collection's own items.
-    by_id = {c["id"]: c for c in collections}
-    for c in collections:
-        for it in [it for it in c["items"] if it["home"] == c["id"]]:
-            for other in it["also_in"]:
+    by_id = {collection["id"]: collection for collection in collections}
+    for collection in collections:
+        for item in [item for item in collection["items"] if item["home"] == collection["id"]]:
+            for other in item["also_in"]:
                 if other not in by_id:
-                    problem(c["_path"], f"item '{it['title']}': also_in '{other}' has no file in data/illustrations/ "
+                    problem(collection["_path"], f"item '{item['title']}': also_in '{other}' has no file in data/illustrations/ "
                                         f"(make data/illustrations/{other}.yml, or check the spelling).")
                     continue
-                if not any(x is it for x in by_id[other]["items"]):
-                    by_id[other]["items"].append(it)
+                if not any(existing is item for existing in by_id[other]["items"]):
+                    by_id[other]["items"].append(item)
 
     # Collections that gather by name pick up every item signed or stamped with one of their names.
     # "H.H." and "H. H." count as the same name; so do "Karst" and "KARST".
-    home_items = [it for c in collections for it in c["items"] if it["home"] == c["id"]]
-    for c in collections:
-        for key, names in c["gathers"].items():
-            wanted = {name_key(n) for n in names}
-            for it in home_items:
-                if any(name_key(n) in wanted for n in it[key]) and not any(x is it for x in c["items"]):
-                    c["items"].append(it)
+    home_items = [item for collection in collections for item in collection["items"] if item["home"] == collection["id"]]
+    for collection in collections:
+        for key, names in collection["gathers"].items():
+            wanted = {name_key(name) for name in names}
+            for item in home_items:
+                if any(name_key(name) in wanted for name in item[key]) and not any(existing is item for existing in collection["items"]):
+                    collection["items"].append(item)
 
     # Each name on an item links to the collection that gathers it, when there is one.
-    gathered_by = {(key, name_key(n)): c["id"] for c in collections for key, names in c["gathers"].items() for n in names}
-    for it in home_items:
+    gathered_by = {(key, name_key(name)): collection["id"] for collection in collections for key, names in collection["gathers"].items() for name in names}
+    for item in home_items:
         for key in ("signed", "stamped"):
-            it[key] = [{"name": n, "collection": gathered_by.get((key, name_key(n)), "")} for n in it[key]]
-    for c in collections:
-        del c["_path"]
+            item[key] = [{"name": name, "collection": gathered_by.get((key, name_key(name)), "")} for name in item[key]]
+    for collection in collections:
+        del collection["_path"]
     return collections
 
 
@@ -710,20 +710,20 @@ def name_key(name):
 
 def dedupe(names):
     out = []
-    for n in names:
-        if name_key(n) not in {name_key(x) for x in out}:
-            out.append(n)
+    for name in names:
+        if name_key(name) not in {name_key(kept) for kept in out}:
+            out.append(name)
     return out
 
 
 def guide_list_markdown(guides):
     """The list of guides for {{guides}} on the Learn more page, from data/guides.yml."""
     lines = []
-    for g in sorted(guides.values(), key=lambda g: (g["author"].split()[-1:], g["year"])):
-        parts = g["author"].split()
-        name = f"{parts[-1]}, {' '.join(parts[:-1])}" if len(parts) > 1 else g["author"]
-        pub = ", ".join(x for x in (g["publisher"], g["year"]) if x)
-        lines.append(f"- {name}. [*{g['short_title']}*](#/guide/{g['id']}). {pub}.")
+    for guide in sorted(guides.values(), key=lambda guide: (guide["author"].split()[-1:], guide["year"])):
+        parts = guide["author"].split()
+        name = f"{parts[-1]}, {' '.join(parts[:-1])}" if len(parts) > 1 else guide["author"]
+        pub = ", ".join(part for part in (guide["publisher"], guide["year"]) if part)
+        lines.append(f"- {name}. [*{guide['short_title']}*](#/guide/{guide['id']}). {pub}.")
     return "\n".join(lines)
 
 
@@ -753,17 +753,17 @@ def main():
     pages = load_pages(site, guides)
 
     for place in places.values():
-        place["entries"].sort(key=lambda e: (guides[e["guide"]]["year"], e["guide"], first_page(e["page"])))
+        place["entries"].sort(key=lambda entry: (guides[entry["guide"]]["year"], entry["guide"], first_page(entry["page"])))
 
     if problems:
         print(f"Found {len(problems)} problem(s):\n")
-        for p in problems:
-            print("  - " + p)
+        for problem in problems:
+            print("  - " + problem)
         print("\nNothing was published. Fix the above and save again.")
         sys.exit(1)
 
-    unused = [p["id"] for p in places.values() if not p["entries"]]
-    mentions = sum(1 for p in places.values() if p["entries"] and all(e["mention"] for e in p["entries"]))
+    unused = [place["id"] for place in places.values() if not place["entries"]]
+    mentions = sum(1 for place in places.values() if place["entries"] and all(entry["mention"] for entry in place["entries"]))
     print(f"All good: {len(guides)} guides, {len(places)} places, {n_entries} entries.")
     if unused:
         print(f"Note: {len(unused)} place(s) have no guide entries yet, so the map hides them unless "
@@ -792,9 +792,9 @@ def main():
     details = split_out_details(out["places"])
     out["version"] = hashlib.sha1(json.dumps(details, sort_keys=True).encode()).hexdigest()[:10]
     (DIST / "places").mkdir()
-    for pid, d in details.items():
-        d["version"] = out["version"]  # the page checks this matches the map data it already has
-        (DIST / "places" / f"{pid}.json").write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    for pid, details in details.items():
+        details["version"] = out["version"]  # the page checks this matches the map data it already has
+        (DIST / "places" / f"{pid}.json").write_text(json.dumps(details, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (DIST / "data.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     resize_images(DIST / "images")
     print(f"Built the site into {DIST.relative_to(ROOT)}/")
