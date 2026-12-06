@@ -162,12 +162,30 @@ function pagesText(entries) {
   }
   return "pp. " + pages.map((page) => String(page).replace("-", "–")).join(", ");
 }
+// The dot between bits of text on one line ("p. 12 · wood engraving").
+const SEP = " <span class=sep>·</span> ";
+// The parts that aren't empty, joined with dots. Parts are HTML, so escape text first.
+function dotted(parts) {
+  return parts.filter(Boolean).join(SEP);
+}
+// A link to a place's page, named.
+function placeLink(place) {
+  return `<a href="#/place/${esc(place.id)}">${esc(place.name)}</a>`;
+}
+// A link to a guide's page: its short title in italics.
+function guideLink(guide) {
+  return `<a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a>`;
+}
+// "Stanley Wood, Over the Range to the Golden Gate (1889)", the title linked.
+function guideCitation(guide) {
+  return `${esc(guide.author)}, ${guideLink(guide)} (${esc(guide.year)})`;
+}
 // "Wood, 1889 · pp. 11, 17–22 · Ingersoll, 1885 · p. 4" for lists.
-function citeAll(place, sep = " <span class=sep>·</span> ") {
+function citeAll(place, sep = SEP) {
   return byGuide(place)
     .map(({ guide, entries }) => {
       const pages = pagesText(entries);
-      return `${esc(surname(guide.author))}, ${esc(guide.year)}${pages ? " <span class=sep>·</span> " + esc(pages) : ""}`;
+      return `${esc(surname(guide.author))}, ${esc(guide.year)}${pages ? SEP + esc(pages) : ""}`;
     })
     .join(sep);
 }
@@ -245,23 +263,29 @@ function credits(word, names = []) {
 function missingImage() {
   return `<div class="img-missing">Image coming soon</div>`;
 }
+// "p. 12 · wood engraving · signed Karst" for a picture; the large view adds who stamped it.
+function pictureFacts(item, withStamps = false) {
+  return dotted([
+    esc(pageRef(item.page)),
+    esc(item.material),
+    credits("signed", item.signed),
+    withStamps ? credits("stamped", item.stamped) : "",
+  ]);
+}
 // A picture with its caption. The inline picture is the small copy the build makes (item.thumb);
 // clicking it opens the full-size one in the large view. showBook is false when the gallery
 // already names the one book all its pictures come from.
 function figure(item, showBook = true) {
   const guide = guides[item.guide];
   // The book on one line, then page, material and signatures, so a dot never starts a line.
-  const rest = [esc(pageRef(item.page)), esc(item.material), credits("signed", item.signed)].filter(
-    Boolean,
-  );
   const bits = [
     guide && showBook ? `<i>${esc(guide.short_title)}</i>` : "",
-    rest.join(" <span class=sep>·</span> "),
+    pictureFacts(item),
   ].filter(Boolean);
   // Name the place it shows, unless this is that place's own page.
   const where =
     item.place && places[item.place] && item.place !== currentPlace
-      ? `<br><a href="#/place/${esc(item.place)}">${esc(places[item.place].name)}</a>`
+      ? `<br>${placeLink(places[item.place])}`
       : "";
   return `<figure class="illus">
     ${item.src ? zoomable(item) : missingImage()}
@@ -337,18 +361,7 @@ function fillZoom(index) {
   img.alt = item.title;
   img.src = item.src;
   $("lb-title").textContent = item.title;
-  const rest = [
-    esc(pageRef(item.page)),
-    esc(item.material),
-    credits("signed", item.signed),
-    credits("stamped", item.stamped),
-  ].filter(Boolean);
-  $("lb-meta").innerHTML = [
-    guide
-      ? `${esc(guide.author)}, <a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a> (${esc(guide.year)})`
-      : "",
-    rest.join(" <span class=sep>·</span> "),
-  ]
+  $("lb-meta").innerHTML = [guide ? guideCitation(guide) : "", pictureFacts(item, true)]
     .filter(Boolean)
     .join("<br>");
   $("lb-actions").innerHTML = place
@@ -616,7 +629,7 @@ function popupHtml(place) {
     ${place.parent ? `<span class="popup-cite">${esc(inParent(place))}</span>` : ""}
     ${
       entry
-        ? `<span class="popup-cite">${esc(guides[entry.guide].short_title)}, ${esc(guides[entry.guide].year)}${entry.page ? " <span class=sep>·</span> " + esc(pageRef(entry.page)) : ""}</span>
+        ? `<span class="popup-cite">${esc(guides[entry.guide].short_title)}, ${esc(guides[entry.guide].year)}${entry.page ? SEP + esc(pageRef(entry.page)) : ""}</span>
       ${entry.mention && !entry.summary ? `<span class="popup-cite">Mentioned by name</span>` : `<q>${esc(snippet(entry))}</q>`}`
         : `<span class="popup-cite">No guide entries yet</span>`
     }
@@ -847,21 +860,19 @@ function applyFilters() {
     ["f-status", "f-tag", "f-era"].filter((id) => $(id).value).length +
     ["f-illus", "f-visited", "f-empty"].filter((id) => $(id).checked).length;
   $("more-count").textContent = hiddenOn ? `(${hiddenOn} on)` : "";
-  const nGuides = new Set(shown.flatMap(placeGuides)).size;
+  const bookCount = new Set(shown.flatMap(placeGuides)).size;
   // "42 places with passages · 16 mentioned by name · 1 book"
   const withPassage = shown.filter((place) => place.entries.some(hasPassage)).length;
   const named = shown.filter(
     (place) => place.entries.length && !place.entries.some(hasPassage),
   ).length;
   const none = shown.filter((place) => !place.entries.length).length;
-  $("count").innerHTML = [
+  $("count").innerHTML = dotted([
     named || none ? `${withPassage} with passages` : plural(withPassage, "place"),
     named ? `${named} mentioned by name` : "",
     none ? `${none} with no entries yet` : "",
-    plural(nGuides, "book"),
-  ]
-    .filter(Boolean)
-    .join(" <span class=sep>·</span> ");
+    plural(bookCount, "book"),
+  ]);
   $("list").innerHTML =
     shown
       .map(
@@ -1061,21 +1072,22 @@ function placePage(id) {
     return `<div class="entry">
       ${several ? `<h3 class="entry-label">${[pages, entry.section].filter(Boolean).map(esc).join('<span class="sep">·</span>')}</h3>` : ""}
       ${facts}${pic}${quote}
-      <p class="source">${esc(guide.author)}, <a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a> (${esc(guide.year)})${entry.page ? ", " + esc(pageRef(entry.page)) : ""}${entry.section ? " <span class=sep>·</span> " + esc(entry.section) : ""}${entry.name_in_guide !== place.name ? ` <span class=sep>·</span> as “${esc(entry.name_in_guide)}”` : ""}${guide.scan_url ? ` <span class=sep>·</span> ${scanLink(guide, entry.page)}` : ""}</p>
+      <p class="source">${guideCitation(guide)}${entry.page ? ", " + esc(pageRef(entry.page)) : ""}${entry.section ? SEP + esc(entry.section) : ""}${entry.name_in_guide !== place.name ? `${SEP}as “${esc(entry.name_in_guide)}”` : ""}${guide.scan_url ? `${SEP}${scanLink(guide, entry.page)}` : ""}</p>
     </div>`;
   };
 
   // One section per guide; the first is open.
   const guideSection = ({ guide, entries }, i) => {
     const several = entries.length > 1;
-    const meta = [
-      `${surname(guide.author)}, ${guide.year}`,
-      pagesText(entries),
-      several ? "" : entries[0].section,
-    ]
-      .filter(Boolean)
-      .map(esc)
-      .join(" <span class=sep>·</span> ");
+    const meta = dotted(
+      [
+        `${surname(guide.author)}, ${guide.year}`,
+        pagesText(entries),
+        several ? "" : entries[0].section,
+      ]
+        .filter(Boolean)
+        .map(esc),
+    );
     return `<details class="panel guide-section"${i === 0 ? " open" : ""}>
       <summary><span class="gs-title"><i>${esc(guide.short_title)}</i></span> <span class="gs-meta">${meta}</span></summary>
       <div class="gs-body">${entries.map((entry) => entryBlock(entry, several)).join("")}</div>
@@ -1115,9 +1127,9 @@ function placePage(id) {
   return `
     ${crumbs(["Map", "#/"], ...(place.regions.length === 1 ? [[place.region, "#/places"]] : []), ...ancestors(place).map((ancestor) => [ancestor.name, "#/place/" + ancestor.id]), [place.name])}
     <h1>${esc(place.name)}</h1>
-    <p class="meta-line">${[label(place.category), place.region, coordText(place)].filter(Boolean).map(esc).join(" <span class=sep>·</span> ")}
-      <span class=sep>·</span> <a href="#/?place=${esc(place.id)}">Show on map</a> <span class=sep>·</span> <a href="#/place/${esc(place.id)}/get-there">Get there</a>
-      ${place.parent ? `<br>In <a href="#/place/${esc(place.parent)}">${esc(places[place.parent].name)}</a>` : ""}
+    <p class="meta-line">${dotted([label(place.category), place.region, coordText(place)].filter(Boolean).map(esc))}
+     ${SEP}<a href="#/?place=${esc(place.id)}">Show on map</a>${SEP}<a href="#/place/${esc(place.id)}/get-there">Get there</a>
+      ${place.parent ? `<br>In ${placeLink(places[place.parent])}` : ""}
       ${others.size ? `<br>Also called: ${esc([...others].join(", "))}` : ""}</p>
 
     <div class="place-grid">
@@ -1137,7 +1149,7 @@ function placePage(id) {
         ${
           kids.length
             ? `<section class="panel"><h2>Places in ${esc(place.name)}</h2>
-          <ul class="sub-places">${kids.map((child) => `<li>${placeBadge(child)}<a href="#/place/${esc(child.id)}">${esc(child.name)}</a>${child.entries.length ? ` <span class="meta">${citeAll(child)}</span>` : ""}</li>`).join("")}</ul>
+          <ul class="sub-places">${kids.map((child) => `<li>${placeBadge(child)}${placeLink(child)}${child.entries.length ? ` <span class="meta">${citeAll(child)}</span>` : ""}</li>`).join("")}</ul>
         </section>`
             : ""
         }
@@ -1149,7 +1161,7 @@ function placePage(id) {
           <h2>Get there</h2>
           <div id="minimap" class="minimap" role="img" aria-label="${esc(DATA.site.minimap.label.replace("{place}", place.name))}"></div>
           <p class="minimap-link"><a href="#/?place=${esc(place.id)}">${esc(DATA.site.minimap.big_map_link)}</a></p>
-          <p class="meta">${lat}, ${lon}${place.coords_source ? " <span class=sep>·</span> " + esc(place.coords_source) : ""}${place.precision !== "exact" ? ` <span class=sep>·</span> <span class="approx">${esc(place.precision)} location</span>` : ""}</p>
+          <p class="meta">${lat}, ${lon}${place.coords_source ? SEP + esc(place.coords_source) : ""}${place.precision !== "exact" ? `${SEP}<span class="approx">${esc(place.precision)} location</span>` : ""}</p>
           <p class="buttons">
             <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" rel="noopener">Google Maps ↗</a>
             <a class="btn" href="https://maps.apple.com/?ll=${lat},${lon}&q=${query}" target="_blank" rel="noopener">Apple Maps ↗</a>
@@ -1200,7 +1212,7 @@ function placesPage() {
     (
       place,
     ) => `<tr data-names="${esc([place.name, place.region, ...place.former_names, ...place.entries.map((entry) => entry.name_in_guide), ...ancestors(place).map((ancestor) => ancestor.name)].join(" ").toLowerCase())}">
-        <td${place.depth ? ` class="sub" style="padding-left:${0.6 + 1.2 * place.depth}em"` : ""}>${place.depth ? '<span class="sub-mark" aria-hidden="true">↳ </span>' : ""}${placeBadge(place)}<a href="#/place/${esc(place.id)}">${esc(place.name)}</a>${newBadge(place)}${place.visited ? ' <span class="visited small">Visited</span>' : ""}</td>
+        <td${place.depth ? ` class="sub" style="padding-left:${0.6 + 1.2 * place.depth}em"` : ""}>${place.depth ? '<span class="sub-mark" aria-hidden="true">↳ </span>' : ""}${placeBadge(place)}${placeLink(place)}${newBadge(place)}${place.visited ? ' <span class="visited small">Visited</span>' : ""}</td>
         <td>${esc(place.region)}</td>
         <td>${place.entries.length ? citeAll(place, "<br>") : '<span class="meta">None yet</span>'}</td>
         <td>${statusBadge(place)}</td></tr>`,
@@ -1238,8 +1250,8 @@ function guidesPage() {
           .sort((first, second) => first.year - second.year)
           .map(
             (guide) => `<li>
-          ${dot(guideColor(guide))}<a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a>, ${esc(guide.author)}, ${esc(guide.year)}
-          <span class="meta"> <span class=sep>·</span> ${guideStarted(guide.id) ? plural(placesIn(guide.id).length, "place") : "Coming soon"}${guide.covers ? " <span class=sep>·</span> " + esc(guide.covers) : ""}</span></li>`,
+          ${dot(guideColor(guide))}${guideLink(guide)}, ${esc(guide.author)}, ${esc(guide.year)}
+          <span class="meta">${SEP}${guideStarted(guide.id) ? plural(placesIn(guide.id).length, "place") : "Coming soon"}${guide.covers ? SEP + esc(guide.covers) : ""}</span></li>`,
           )
           .join("")}</ul>
       </section>`,
@@ -1285,7 +1297,7 @@ function guidePage(id) {
       <div>
         <h1><i>${esc(guide.short_title)}</i></h1>
         ${subtitle ? `<p class="subtitle">${esc(subtitle)}</p>` : ""}
-        <p class="meta-line">${[guide.author, guide.publisher, guide.year && `${guide.year} edition`, guide.first_published && guide.first_published !== guide.year ? `first published ${guide.first_published}` : ""].filter(Boolean).map(esc).join(" <span class=sep>·</span> ")}</p>
+        <p class="meta-line">${dotted([guide.author, guide.publisher, guide.year && `${guide.year} edition`, guide.first_published && guide.first_published !== guide.year ? `first published ${guide.first_published}` : ""].filter(Boolean).map(esc))}</p>
         <p class="buttons">
           ${guide.scan_url ? `<a class="btn" href="${esc(guide.scan_url)}" target="_blank" rel="noopener">Read it on the Internet Archive ↗</a>` : `<span class="btn disabled">Scan link coming soon</span>`}
           ${guide.hathitrust_url ? `<a class="btn" href="${esc(guide.hathitrust_url)}" target="_blank" rel="noopener">HathiTrust ↗</a>` : ""}
@@ -1297,7 +1309,7 @@ function guidePage(id) {
     <div class="two-col">
       <section class="panel">
         <h2>Places in this book, in page order</h2>
-        ${list.length ? `<ol class="page-order">${list.map(({ place, entry, rest }) => `<li><a href="#/place/${esc(place.id)}">${esc(place.name)}</a> <span class="meta">${esc(pageRef(entry.page))}${rest.length ? `, also ${esc(pagesText(rest))}` : ""}${!entry.has_text && entry.illustration ? " (illustration)" : ""}${entry.mention ? " (mentioned by name)" : ""}</span></li>`).join("")}</ol>` : underConstruction("Not started yet.")}
+        ${list.length ? `<ol class="page-order">${list.map(({ place, entry, rest }) => `<li>${placeLink(place)} <span class="meta">${esc(pageRef(entry.page))}${rest.length ? `, also ${esc(pagesText(rest))}` : ""}${!entry.has_text && entry.illustration ? " (illustration)" : ""}${entry.mention ? " (mentioned by name)" : ""}</span></li>`).join("")}</ol>` : underConstruction("Not started yet.")}
       </section>
       <div>
       <section class="panel">
@@ -1371,7 +1383,7 @@ function comparePage(params) {
     `${esc(surname(guide.author))}, ${esc(guide.year)}<br><span class="th-note">Transcribed: ${esc(coverage(guide))}</span>`;
   const today = (place) =>
     `${statusBadge(place)} ${place.status_summary ? esc(place.status_summary) : ""}`;
-  const gA = guides[guideA];
+  const firstGuide = guides[guideA];
   const rowsA = rows.filter(inA);
   const pages = rowsA
     .map((place) => place.entries.find((entry) => entry.guide === guideA))
@@ -1389,7 +1401,7 @@ function comparePage(params) {
       <label class="field">Theme <select name="tag">${opt("", "Any theme", tag)}${tags.map((tagName) => opt(tagName, label(tagName), tag)).join("")}</select></label>
     </form>
     ${
-      gA
+      firstGuide
         ? `<div class="two-col compare-top">
       <section class="panel">
         <h2>These places today</h2>
@@ -1403,17 +1415,17 @@ function comparePage(params) {
       </section>
       <section class="panel">
         <h2>In the guides</h2>
-        <p>${plural(rowsA.length, "place")}${pages.length ? ` <span class=sep>·</span> ${esc(pageRef(Math.min(...pages) === Math.max(...pages) ? String(pages[0]) : `${Math.min(...pages)}-${Math.max(...pages)}`))}` : ""} <span class=sep>·</span> <i>${esc(gA.short_title)}</i>, ${esc(gA.year)}</p>
+        <p>${plural(rowsA.length, "place")}${pages.length ? `${SEP}${esc(pageRef(Math.min(...pages) === Math.max(...pages) ? String(pages[0]) : `${Math.min(...pages)}-${Math.max(...pages)}`))}` : ""}${SEP}<i>${esc(firstGuide.short_title)}</i>, ${esc(firstGuide.year)}</p>
         <p class="meta">Counts come straight from the entries; nothing here is written by hand.</p>
       </section>
     </div>
     <table class="table compare-table">
-      <thead><tr><th>Place</th><th>${colHead(gA)}</th><th>${guideB === "today" ? "Today" : colHead(guides[guideB])}</th></tr></thead>
+      <thead><tr><th>Place</th><th>${colHead(firstGuide)}</th><th>${guideB === "today" ? "Today" : colHead(guides[guideB])}</th></tr></thead>
       <tbody>${
         rows
           .map(
             (place) =>
-              `<tr><td><a href="#/place/${esc(place.id)}">${esc(place.name)}</a></td><td>${cell(place, guideA)}</td><td>${guideB === "today" ? today(place) : cell(place, guideB)}</td></tr>`,
+              `<tr><td>${placeLink(place)}</td><td>${cell(place, guideA)}</td><td>${guideB === "today" ? today(place) : cell(place, guideB)}</td></tr>`,
           )
           .join("") || `<tr><td colspan="3" class="meta">No places match.</td></tr>`
       }</tbody>
@@ -1447,7 +1459,7 @@ function collectionCard(collection) {
       <a class="card" href="#/illustrations/${esc(collection.id)}">
         ${picture ? `<img src="${esc(picture)}" alt="" loading="lazy">` : missingImage()}
         <h2>${esc(collection.title)}</h2>
-        <p class="meta">${[collection.items.length ? plural(collection.items.length, "item") : "Coming soon", esc(collection.source), esc(collection.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
+        <p class="meta">${dotted([collection.items.length ? plural(collection.items.length, "item") : "Coming soon", esc(collection.source), esc(collection.dates)])}</p>
       </a>`;
 }
 
@@ -1487,7 +1499,7 @@ function collectionPage(id) {
       <div>
         <h1>${esc(collection.title)}</h1>
         ${collection.intro_html}
-        <p class="meta-line">${[collectionSource(collection), collection.gathers?.signed?.length ? `Signed ${collection.gathers.signed.map(esc).join(" or ")}` : "", collection.gathers?.stamped?.length ? `Stamped ${collection.gathers.stamped.map(esc).join(" or ")}` : "", esc(collection.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
+        <p class="meta-line">${dotted([collectionSource(collection), collection.gathers?.signed?.length ? `Signed ${collection.gathers.signed.map(esc).join(" or ")}` : "", collection.gathers?.stamped?.length ? `Stamped ${collection.gathers.stamped.map(esc).join(" or ")}` : "", esc(collection.dates)])}</p>
       </div>
       ${collection.cover ? `<img class="collection-cover" src="${esc(collection.cover)}" alt="">` : ""}
     </div>
@@ -1499,7 +1511,7 @@ function collectionPage(id) {
       books.length
         ? `<section class="panel"><h2>Books that use them</h2>
       <table class="table"><thead><tr><th>Book</th><th>Year</th><th>Publisher</th><th>Illustrations</th></tr></thead>
-      <tbody>${books.map((guide) => `<tr><td><a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a>, ${esc(guide.author)}</td><td>${esc(guide.year)}</td><td>${esc(guide.publisher)}</td><td>${collection.items.filter((item) => item.guide === guide.id).length}</td></tr>`).join("")}</tbody></table>
+      <tbody>${books.map((guide) => `<tr><td>${guideLink(guide)}, ${esc(guide.author)}</td><td>${esc(guide.year)}</td><td>${esc(guide.publisher)}</td><td>${collection.items.filter((item) => item.guide === guide.id).length}</td></tr>`).join("")}</tbody></table>
     </section>`
         : ""
     }`;
@@ -1744,7 +1756,7 @@ function showFrame(data) {
     });
   }
   if (data.updated) {
-    $("updated").innerHTML = " <span class=sep>·</span> Last updated " + fmtDate(data.updated);
+    $("updated").innerHTML = SEP + "Last updated " + fmtDate(data.updated);
   }
 
   const code = site.goatcounter;
