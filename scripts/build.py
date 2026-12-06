@@ -539,8 +539,28 @@ GALLERY_DEFAULTS = {
     "hint": "Click or tap a picture to see it larger.",
     "from_book": "From {book}.",
 }
+PLACES_DEFAULTS = {
+    "lede": "Every place on the map, {count} so far. The filters and sort here are the same ones {map} uses.",
+    "map_link": "the map",
+    "filter_heading": "Filter places",
+    "sort_label": "Sort by",
+    "sort_name": "A to Z",
+    "sort_guide": "Order in the guide",
+    "sort_region": "Region",
+    "sort_status": "Today",
+    "sort_note": "Pick a book above to put the list in that book's page order.",
+}
 SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": "",
-                 "gallery": GALLERY_DEFAULTS}
+                 "gallery": GALLERY_DEFAULTS, "places": PLACES_DEFAULTS}
+
+
+def words(fields, path, name, defaults):
+    """A group of name: words lines from site.yml, with the default for any left out."""
+    group = fields.get(name) or {}
+    if not isinstance(group, dict):
+        problem(path, f"{name} should be a list of name: words lines, like the sample in the file.")
+        group = {}
+    return {key: plain(group.get(key)) or default for key, default in defaults.items()}
 
 
 def load_site_settings():
@@ -559,10 +579,6 @@ def load_site_settings():
     if code and not ID_PATTERN.match(code):
         problem(path, f"goatcounter should be just the code, like backovertherange (got '{code}').")
         code = ""
-    gallery = fields.get("gallery") or {}
-    if not isinstance(gallery, dict):
-        problem(path, "gallery should be a list of name: words lines, like the sample in the file.")
-        gallery = {}
     marquee = fields.get("marquee") or []
     if isinstance(marquee, str):
         marquee = [marquee]
@@ -572,7 +588,8 @@ def load_site_settings():
         "intro": plain(fields.get("intro")),
         "marquee": [plain(message) for message in marquee if plain(message)],
         "contact_email": plain(fields.get("contact_email")),
-        "gallery": {key: plain(gallery.get(key)) or default for key, default in GALLERY_DEFAULTS.items()},
+        "gallery": words(fields, path, "gallery", GALLERY_DEFAULTS),
+        "places": words(fields, path, "places", PLACES_DEFAULTS),
     }
 
 
