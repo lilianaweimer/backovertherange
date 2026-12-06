@@ -66,8 +66,8 @@ def read_markdown_file(path):
         return None, ""
     try:
         fields = yaml.safe_load(match.group(1)) or {}
-    except yaml.YAMLError as err:
-        mark = getattr(err, "problem_mark", None)
+    except yaml.YAMLError as error:
+        mark = getattr(error, "problem_mark", None)
         where = f" (around line {mark.line + 2})" if mark else ""
         problem(path, f"the fields at the top could not be read{where}. "
                       "Check for a missing space after a colon, or a value containing ': ' that needs quotes.")
@@ -314,13 +314,13 @@ def link_parents(places):
             seen.add(ancestor["id"])
     def resolve(place, depth=0):
         if place["lat"] is None and place["parent"] and depth < 50:
-            par = places[place["parent"]]
-            resolve(par, depth + 1)
-            if par["lat"] is not None:
-                place["lat"], place["lon"] = par["lat"], par["lon"]
+            parent = places[place["parent"]]
+            resolve(parent, depth + 1)
+            if parent["lat"] is not None:
+                place["lat"], place["lon"] = parent["lat"], parent["lon"]
                 if place["precision"] == "exact":
                     place["precision"] = "approximate"
-                place["coords_source"] = place["coords_source"] or f"Same point as {par['name']}"
+                place["coords_source"] = place["coords_source"] or f"Same point as {parent['name']}"
     for place in places.values():
         resolve(place)
     for place in places.values():
@@ -487,8 +487,8 @@ def make_thumbnails(collections):
             published.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(cached, published)
             return target_rel
-        except OSError as err:
-            print(f"Note: couldn't make a thumbnail of {source.name}: {err}")
+        except OSError as error:
+            print(f"Note: couldn't make a thumbnail of {source.name}: {error}")
             return src
 
     made = 0
@@ -527,33 +527,34 @@ def resize_images(folder):
                 else:
                     image.convert("RGB").save(path, quality=80, optimize=True, progressive=True)
                 shrunk.append(f"{path.name} ({before // 1024} KB -> {path.stat().st_size // 1024} KB)")
-        except OSError as err:
-            print(f"Note: couldn't resize {path.name}: {err}")
+        except OSError as error:
+            print(f"Note: couldn't resize {path.name}: {error}")
     if shrunk:
         print(f"Shrank {len(shrunk)} image(s) wider or taller than {MAX_IMAGE}px: " + ", ".join(shrunk))
 
 
-GALLERY_DEFAULTS = {
-    "place_heading": "Illustrations",
-    "collection_heading": "The illustrations",
-    "hint": "Click or tap a picture to see it larger.",
-    "from_book": "From {book}.",
-}
-MINIMAP_DEFAULTS = {
-    "big_map_link": "Show on the big map →",
-    "label": "Map showing where {place} is",
+# Groups of name: words lines in data/site.yml, and the names each group needs. The words
+# themselves live only in site.yml, so they are edited in one place.
+SITE_WORDS = {
+    "gallery": ["place_heading", "collection_heading", "hint", "from_book"],
+    "minimap": ["big_map_link", "label"],
 }
 SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": "",
-                 "gallery": GALLERY_DEFAULTS, "minimap": MINIMAP_DEFAULTS}
+                 **{name: {key: "" for key in keys} for name, keys in SITE_WORDS.items()}}
 
 
-def site_words(path, fields, name, defaults):
-    """A group of name: words lines in site.yml, like gallery:, with a default for each missing one."""
+def site_words(path, fields, name):
+    """A group of name: words lines in site.yml, like gallery:. Each missing line is reported."""
     words = fields.get(name) or {}
     if not isinstance(words, dict):
         problem(path, f"{name} should be a list of name: words lines, like the sample in the file.")
         words = {}
-    return {key: plain(words.get(key)) or default for key, default in defaults.items()}
+    result = {}
+    for key in SITE_WORDS[name]:
+        result[key] = plain(words.get(key))
+        if not result[key]:
+            problem(path, f"'{key}:' is missing under '{name}:'. See the README for a sample.")
+    return result
 
 
 def load_site_settings():
@@ -581,8 +582,7 @@ def load_site_settings():
         "intro": plain(fields.get("intro")),
         "marquee": [plain(message) for message in marquee if plain(message)],
         "contact_email": plain(fields.get("contact_email")),
-        "gallery": site_words(path, fields, "gallery", GALLERY_DEFAULTS),
-        "minimap": site_words(path, fields, "minimap", MINIMAP_DEFAULTS),
+        **{name: site_words(path, fields, name) for name in SITE_WORDS},
     }
 
 
@@ -623,8 +623,8 @@ def load_illustrations(guides, places):
             continue
         try:
             raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        except yaml.YAMLError as err:
-            mark = getattr(err, "problem_mark", None)
+        except yaml.YAMLError as error:
+            mark = getattr(error, "problem_mark", None)
             where = f" (around line {mark.line + 1})" if mark else ""
             problem(path, f"could not be read{where}. Check indentation and quotes.")
             continue
