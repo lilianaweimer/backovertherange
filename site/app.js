@@ -155,6 +155,33 @@ function visitedBadge(p) {
 function dot(color) {
   return `<span class="dot" style="background:${esc(color)}"></span>`;
 }
+// The icon for a kind of place: site/images/categories/<category>.svg, drawn in the text color.
+function categoryIcon(category) {
+  return `<span class="category-icon" style="--icon: url('images/categories/${esc(category)}.svg')" aria-hidden="true"></span>`;
+}
+// A place's badge, on the map and in lists: its guide's color, the icon for its kind of place, and
+// a dashed ring when the location is approximate.
+function placeBadge(place) {
+  const classes = ["place-badge"];
+  if (place.precision !== "exact") {
+    classes.push("approximate");
+  }
+  if (!place.entries.length) {
+    classes.push("no-entries");
+  }
+  const kind = esc(label(place.category));
+  return `<span class="${classes.join(" ")}" style="background:${esc(placeColor(place))}" role="img" aria-label="${kind}" title="${kind}">${categoryIcon(place.category)}</span>`;
+}
+// The kinds of place in use, A to Z, with "Other" last.
+function categoriesInUse() {
+  const categories = [...new Set(DATA.places.map((place) => place.category))];
+  return categories.sort((first, second) => {
+    if (first === "other" || second === "other") {
+      return (first === "other") - (second === "other");
+    }
+    return first.localeCompare(second);
+  });
+}
 // "signed Karst and Moran", each name linked to the collection that gathers it, if any.
 function credits(word, names = []) {
   if (!names.length) return "";
@@ -425,6 +452,7 @@ const newBadge = (p) =>
 
 // ---- The map ----------------------------------------------------------------
 
+const MARKER_SIZE = 28; // pixels; keep in step with .place-marker in style.css
 let map = null,
   cluster = null,
   markers = {},
@@ -450,45 +478,50 @@ function setUpMap() {
       })
     : L.layerGroup();
   map.addLayer(cluster);
-  for (const p of DATA.places) {
-    const m = L.circleMarker([p.lat, p.lon], {
-      radius: 8,
-      color: "#1F2A1C",
-      weight: 1.5,
-      dashArray: p.precision === "exact" ? null : "3 3",
-      fillColor: placeColor(p),
-      fillOpacity: p.entries.length ? 0.95 : 0.6,
+  for (const place of DATA.places) {
+    const marker = L.marker([place.lat, place.lon], {
+      icon: L.divIcon({
+        className: "place-marker",
+        html: placeBadge(place),
+        iconSize: [MARKER_SIZE, MARKER_SIZE],
+        popupAnchor: [0, -MARKER_SIZE / 2],
+        tooltipAnchor: [MARKER_SIZE / 2, 0],
+      }),
     });
-    m.bindTooltip(esc(p.name));
-    m.bindPopup(() => popupHtml(p), { maxWidth: 280, minWidth: 220 });
-    markers[p.id] = m;
+    marker.bindTooltip(esc(place.name));
+    marker.bindPopup(() => popupHtml(place), { maxWidth: 280, minWidth: 220 });
+    markers[place.id] = marker;
   }
 }
 
-function popupHtml(p) {
-  const e = p.entries.find(hasPassage) || p.entries[0];
-  const illus =
-    illustrationsFor(p.id).find((it) => it.src) ||
-    (e && e.image ? { src: e.image, title: e.illustration || p.name } : null);
+function popupHtml(place) {
+  const entry = place.entries.find(hasPassage) || place.entries[0];
+  const illustration =
+    illustrationsFor(place.id).find((item) => item.src) ||
+    (entry && entry.image ? { src: entry.image, title: entry.illustration || place.name } : null);
+  const otherGuideCount = byGuide(place).length - 1;
   return `<div class="popup">
-    ${illus ? `<figure><img src="${esc(illus.thumb || illus.src)}" alt="${esc(illus.title)}"><figcaption>${esc(illus.title)}${illus.signed?.length ? ", " + credits("signed", illus.signed) : ""}</figcaption></figure>` : ""}
-    <strong class="popup-name">${esc(p.name)}</strong>
-    ${p.parent ? `<span class="popup-cite">${esc(inParent(p))}</span>` : ""}
+    ${illustration ? `<figure><img src="${esc(illustration.thumb || illustration.src)}" alt="${esc(illustration.title)}"><figcaption>${esc(illustration.title)}${illustration.signed?.length ? ", " + credits("signed", illustration.signed) : ""}</figcaption></figure>` : ""}
+    <span class="popup-kind">${placeBadge(place)}${esc(label(place.category))}</span>
+    <strong class="popup-name">${esc(place.name)}</strong>
+    ${place.parent ? `<span class="popup-cite">${esc(inParent(place))}</span>` : ""}
     ${
-      e
-        ? `<span class="popup-cite">${esc(guides[e.guide].short_title)}, ${esc(guides[e.guide].year)}${e.page ? " <span class=sep>·</span> " + esc(pageRef(e.page)) : ""}</span>
-      ${e.mention && !e.summary ? `<span class="popup-cite">Mentioned by name</span>` : `<q>${esc(snippet(e))}</q>`}`
+      entry
+        ? `<span class="popup-cite">${esc(guides[entry.guide].short_title)}, ${esc(guides[entry.guide].year)}${entry.page ? " <span class=sep>·</span> " + esc(pageRef(entry.page)) : ""}</span>
+      ${entry.mention && !entry.summary ? `<span class="popup-cite">Mentioned by name</span>` : `<q>${esc(snippet(entry))}</q>`}`
         : `<span class="popup-cite">No guide entries yet</span>`
     }
-    ${byGuide(p).length > 1 ? `<span class="popup-cite">+ ${plural(byGuide(p).length - 1, "more guide")}</span>` : ""}
-    <a href="#/place/${esc(p.id)}">Read the entry and today’s notes →</a>
+    ${otherGuideCount > 0 ? `<span class="popup-cite">+ ${plural(otherGuideCount, "more guide")}</span>` : ""}
+    <a href="#/place/${esc(place.id)}">Read the entry and today’s notes →</a>
   </div>`;
 }
 
 const KEY_OPEN_MAX = 4; // books
 function renderKey() {
-  const used = DATA.guides.filter((g) =>
-    DATA.places.some((p) => placeGuides(p).length === 1 && placeGuides(p)[0] === g.id),
+  const used = DATA.guides.filter((book) =>
+    DATA.places.some(
+      (place) => placeGuides(place).length === 1 && placeGuides(place)[0] === book.id,
+    ),
   );
   const shown = used.length ? used : DATA.guides;
   // The key folds up so a long list of books doesn't cover the map. It starts open while it's short.
@@ -496,9 +529,13 @@ function renderKey() {
   $("key").innerHTML = `<details${open ? " open" : ""}>
     <summary>Key${shown.length > 1 ? ` <span class="key-count">${plural(shown.length, "book")}</span>` : ""}</summary>
     <div class="key-items">
-      ${shown.map((g) => `<span>${dot(guideColor(g))}<em>${esc(g.short_title)}</em></span>`).join("")}
+      ${shown.map((book) => `<span>${dot(guideColor(book))}<em>${esc(book.short_title)}</em></span>`).join("")}
       <span>${dot(MULTI_COLOR)}In multiple guides</span>
       <span><span class="dot dashed"></span>Approximate location</span>
+      <strong class="key-heading">Kinds of place</strong>
+      ${categoriesInUse()
+        .map((category) => `<span>${categoryIcon(category)}${esc(label(category))}</span>`)
+        .join("")}
     </div>
   </details>`;
 }
@@ -510,7 +547,40 @@ function fillSelect(id, pairs) {
   for (const [value, text] of pairs) sel.add(new Option(text, value));
 }
 
+// Kinds of place picked with the buttons; none picked shows every kind.
+const chosenCategories = new Set();
+function setUpCategoryButtons() {
+  const holder = $("f-category");
+  holder.innerHTML = categoriesInUse()
+    .map(
+      (category) =>
+        `<button type="button" class="category-button" data-category="${esc(category)}" aria-pressed="false">${categoryIcon(category)}${esc(label(category))}</button>`,
+    )
+    .join("");
+  holder.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-category]");
+    if (!button) {
+      return;
+    }
+    const category = button.dataset.category;
+    if (chosenCategories.has(category)) {
+      chosenCategories.delete(category);
+    } else {
+      chosenCategories.add(category);
+    }
+    button.setAttribute("aria-pressed", String(chosenCategories.has(category)));
+    applyFilters();
+  });
+}
+function clearCategoryButtons() {
+  chosenCategories.clear();
+  for (const button of $("f-category").querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", "false");
+  }
+}
+
 function setUpFilters() {
+  setUpCategoryButtons();
   // Books and kinds with nothing entered yet are listed, greyed out, as coming soon.
   const kindStarted = (k) => DATA.guides.some((g) => g.kind === k && guideStarted(g.id));
   fillSelect(
@@ -566,6 +636,7 @@ function setUpFilters() {
     for (const id of ["search", "f-kind", "f-guide", "f-status", "f-tag", "f-era"])
       $(id).value = "";
     $("f-illus").checked = $("f-visited").checked = $("f-empty").checked = false;
+    clearCategoryButtons();
     applyFilters();
   });
   $("list").addEventListener("click", (ev) => {
@@ -574,37 +645,56 @@ function setUpFilters() {
   });
 }
 
-function matches(p) {
-  const q = $("search").value.trim().toLowerCase();
-  const kind = $("f-kind").value,
-    guide = $("f-guide").value,
-    status = $("f-status").value;
-  const tag = $("f-tag").value,
-    era = $("f-era").value;
-  const gs = p.entries.map((e) => guides[e.guide]);
-  if (kind && !gs.some((g) => g.kind === kind)) return false;
-  if (guide && !gs.some((g) => g.id === guide)) return false;
-  if (era && !gs.some((g) => Math.floor(+g.year / 10) * 10 === +era)) return false;
-  if (status && p.status !== status) return false;
-  if (tag && !p.tags.includes(tag)) return false;
-  if (
-    $("f-illus").checked &&
-    !illustrationsFor(p.id).length &&
-    !p.entries.some((e) => e.illustration || e.image)
-  )
+function matches(place) {
+  const query = $("search").value.trim().toLowerCase();
+  const kind = $("f-kind").value;
+  const guide = $("f-guide").value;
+  const status = $("f-status").value;
+  const tag = $("f-tag").value;
+  const era = $("f-era").value;
+  const placeGuideList = place.entries.map((entry) => guides[entry.guide]);
+  if (kind && !placeGuideList.some((book) => book.kind === kind)) {
     return false;
-  if ($("f-visited").checked && !p.visited) return false;
+  }
+  if (guide && !placeGuideList.some((book) => book.id === guide)) {
+    return false;
+  }
+  if (era && !placeGuideList.some((book) => Math.floor(+book.year / 10) * 10 === +era)) {
+    return false;
+  }
+  if (status && place.status !== status) {
+    return false;
+  }
+  if (chosenCategories.size && !chosenCategories.has(place.category)) {
+    return false;
+  }
+  if (tag && !place.tags.includes(tag)) {
+    return false;
+  }
+  const hasIllustration =
+    illustrationsFor(place.id).length ||
+    place.entries.some((entry) => entry.illustration || entry.image);
+  if ($("f-illus").checked && !hasIllustration) {
+    return false;
+  }
+  if ($("f-visited").checked && !place.visited) {
+    return false;
+  }
   // Places with no guide entries yet stay off the map unless asked for.
-  if (!p.entries.length && !$("f-empty").checked) return false;
-  if (q) {
+  if (!place.entries.length && !$("f-empty").checked) {
+    return false;
+  }
+  if (query) {
     const names = [
-      p.name,
-      p.region,
-      ...p.former_names,
-      ...p.entries.map((e) => e.name_in_guide),
-      ...ancestors(p).map((a) => a.name),
+      place.name,
+      place.region,
+      ...place.former_names,
+      ...place.entries.map((entry) => entry.name_in_guide),
+      ...ancestors(place).map((ancestor) => ancestor.name),
     ];
-    if (!names.join(" ").toLowerCase().includes(q)) return false;
+    if (!names.join(" ").toLowerCase().includes(query)) {
+      return false;
+    }
   }
   return true;
 }
@@ -647,7 +737,7 @@ function applyFilters() {
     shown
       .map(
         (p) => `<li><button type="button" data-id="${esc(p.id)}">
-      <span class="name">${dot(placeColor(p))}${esc(p.name)}${newBadge(p)}</span>
+      <span class="name">${placeBadge(p)}${esc(p.name)}${newBadge(p)}</span>
       ${p.parent ? `<span class="meta">${esc(inParent(p))}</span>` : ""}
       <span class="meta">${p.entries.length ? citeAll(p) : "No guide entries yet"}</span>
     </button></li>`,
@@ -679,6 +769,7 @@ function showMap(params) {
   if (params.get("guide") && guides[params.get("guide")]) {
     for (const id of ["search", "f-kind", "f-status", "f-tag", "f-era"]) $(id).value = "";
     $("f-illus").checked = $("f-visited").checked = false;
+    clearCategoryButtons();
     $("f-guide").value = params.get("guide");
     applyFilters();
   }
@@ -830,7 +921,7 @@ function placePage(id) {
         ${
           kids.length
             ? `<section class="panel"><h2>Places in ${esc(p.name)}</h2>
-          <ul class="sub-places">${kids.map((k) => `<li>${dot(placeColor(k))}<a href="#/place/${esc(k.id)}">${esc(k.name)}</a>${k.entries.length ? ` <span class="meta">${citeAll(k)}</span>` : ""}</li>`).join("")}</ul>
+          <ul class="sub-places">${kids.map((k) => `<li>${placeBadge(k)}<a href="#/place/${esc(k.id)}">${esc(k.name)}</a>${k.entries.length ? ` <span class="meta">${citeAll(k)}</span>` : ""}</li>`).join("")}</ul>
         </section>`
             : ""
         }
@@ -887,7 +978,7 @@ function placesPage() {
     (
       p,
     ) => `<tr data-names="${esc([p.name, p.region, ...p.former_names, ...p.entries.map((e) => e.name_in_guide), ...ancestors(p).map((x) => x.name)].join(" ").toLowerCase())}">
-        <td${p.depth ? ` class="sub" style="padding-left:${0.6 + 1.2 * p.depth}em"` : ""}>${p.depth ? '<span class="sub-mark" aria-hidden="true">↳ </span>' : ""}${dot(placeColor(p))}<a href="#/place/${esc(p.id)}">${esc(p.name)}</a>${newBadge(p)}${p.visited ? ' <span class="visited small">Visited</span>' : ""}</td>
+        <td${p.depth ? ` class="sub" style="padding-left:${0.6 + 1.2 * p.depth}em"` : ""}>${p.depth ? '<span class="sub-mark" aria-hidden="true">↳ </span>' : ""}${placeBadge(p)}<a href="#/place/${esc(p.id)}">${esc(p.name)}</a>${newBadge(p)}${p.visited ? ' <span class="visited small">Visited</span>' : ""}</td>
         <td>${esc(p.region)}</td>
         <td>${p.entries.length ? citeAll(p, "<br>") : '<span class="meta">None yet</span>'}</td>
         <td>${statusBadge(p)}</td></tr>`,
