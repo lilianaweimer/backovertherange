@@ -36,9 +36,13 @@ const label = (s) =>
     .replace(/^\w/, (c) => c.toUpperCase());
 // "p. 53", "pp. 53–54", "p. xii"; a word like "frontispiece" or "facing p. 40" is shown as written.
 const pageRef = (p) => {
-  if (!p) return "";
+  if (!p) {
+    return "";
+  }
   const s = String(p);
-  if (!/^(\d|[ivxlcdm]+\b)/i.test(s)) return s;
+  if (!/^(\d|[ivxlcdm]+\b)/i.test(s)) {
+    return s;
+  }
   return (/[-–,]/.test(s) ? "pp. " : "p. ") + s.replace("-", "–");
 };
 const surname = (author) => String(author).trim().split(/\s+/).pop();
@@ -51,8 +55,12 @@ const fmtDate = (iso) => {
 // "yes" -> "", 2018 -> "2018", 2018-07 -> "July 2018", 2018-07-10 -> "July 10, 2018".
 const fmtVisited = (v) => {
   const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(v || ""));
-  if (!m) return "";
-  if (!m[2]) return m[1];
+  if (!m) {
+    return "";
+  }
+  if (!m[2]) {
+    return m[1];
+  }
   const d = new Date(+m[1], +m[2] - 1, +(m[3] || 15));
   return d.toLocaleDateString(
     "en-US",
@@ -79,15 +87,22 @@ let kidsByParent; // built once: looking through every place for each place gets
 function childrenOf(id) {
   if (!kidsByParent) {
     kidsByParent = {};
-    for (const q of DATA.places) if (q.parent) (kidsByParent[q.parent] ||= []).push(q);
-    for (const list of Object.values(kidsByParent))
+    for (const q of DATA.places) {
+      if (q.parent) {
+        (kidsByParent[q.parent] ||= []).push(q);
+      }
+    }
+    for (const list of Object.values(kidsByParent)) {
       list.sort((a, b) => a.name.localeCompare(b.name));
+    }
   }
   return kidsByParent[id] || [];
 }
 function ancestors(p) {
   const out = [];
-  for (let q = places[p.parent]; q && out.length < 50; q = places[q.parent]) out.unshift(q);
+  for (let q = places[p.parent]; q && out.length < 50; q = places[q.parent]) {
+    out.unshift(q);
+  }
   return out;
 }
 const inParent = (p) => (p.parent && places[p.parent] ? `In ${places[p.parent].name}` : "");
@@ -96,18 +111,23 @@ function placeGuides(p) {
 }
 function placeColor(p) {
   const gs = placeGuides(p);
-  if (!gs.length) return NO_ENTRY_COLOR;
+  if (!gs.length) {
+    return NO_ENTRY_COLOR;
+  }
   return gs.length > 1 ? MULTI_COLOR : guideColor(guides[gs[0]]);
 }
 let illusByPlace;
 function illustrationsFor(placeId) {
   if (!illusByPlace) {
     illusByPlace = {};
-    for (const c of DATA.illustrations)
-      for (const it of c.items)
+    for (const c of DATA.illustrations) {
+      for (const it of c.items) {
         // An item tagged into other collections is listed there too; count it once, from its home file.
-        if (it.place && (it.home || c.id) === c.id)
+        if (it.place && (it.home || c.id) === c.id) {
           (illusByPlace[it.place] ||= []).push({ ...it, collection: c });
+        }
+      }
+    }
   }
   return illusByPlace[placeId] || [];
 }
@@ -115,7 +135,9 @@ function illustrationsFor(placeId) {
 function byGuide(p) {
   const groups = new Map();
   for (const e of p.entries) {
-    if (!groups.has(e.guide)) groups.set(e.guide, []);
+    if (!groups.has(e.guide)) {
+      groups.set(e.guide, []);
+    }
     groups.get(e.guide).push(e);
   }
   return [...groups].map(([gid, es]) => ({ g: guides[gid], es }));
@@ -123,8 +145,12 @@ function byGuide(p) {
 // "p. 11", or "pp. 11, 17–22" for several entries in one guide.
 function pagesText(es) {
   const ps = es.map((e) => e.page).filter(Boolean);
-  if (!ps.length) return "";
-  if (ps.length === 1) return pageRef(ps[0]);
+  if (!ps.length) {
+    return "";
+  }
+  if (ps.length === 1) {
+    return pageRef(ps[0]);
+  }
   return "pp. " + ps.map((x) => String(x).replace("-", "–")).join(", ");
 }
 // "Wood, 1889 · pp. 11, 17–22 · Ingersoll, 1885 · p. 4" for lists.
@@ -137,10 +163,18 @@ function citeAll(p, sep = " <span class=sep>·</span> ") {
     .join(sep);
 }
 function snippet(e, max = 110) {
-  if (e.summary) return e.summary;
-  if (!e.has_text && e.illustration) return `Illustration: ${e.illustration}`;
-  if (!e.has_text && e.facts?.length) return e.facts.join(" ");
-  if (e.mention) return "Mentioned by name";
+  if (e.summary) {
+    return e.summary;
+  }
+  if (!e.has_text && e.illustration) {
+    return `Illustration: ${e.illustration}`;
+  }
+  if (!e.has_text && e.facts?.length) {
+    return e.facts.join(" ");
+  }
+  if (e.mention) {
+    return "Mentioned by name";
+  }
   const t = e.snippet || ""; // the build keeps the first 200 characters of plain text
   return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, "") + "…" : t;
 }
@@ -184,7 +218,9 @@ function categoriesInUse() {
 }
 // "signed Karst and Moran", each name linked to the collection that gathers it, if any.
 function credits(word, names = []) {
-  if (!names.length) return "";
+  if (!names.length) {
+    return "";
+  }
   const linked = names.map((n) =>
     n.collection && collections[n.collection]
       ? `<a href="#/illustrations/${esc(n.collection)}">${esc(n.name)}</a>`
@@ -235,7 +271,9 @@ function zoomable(it) {
       .pop()
       .replace(/\.[^.]+$/, "");
     let key = base;
-    for (let n = 2; zoomList.some((z) => z.key === key); n++) key = `${base}-${n}`;
+    for (let n = 2; zoomList.some((z) => z.key === key); n++) {
+      key = `${base}-${n}`;
+    }
     i = zoomList.push({ ...it, key }) - 1;
   }
   return `<button type="button" class="zoom" data-zoom="${i}" aria-label="${esc(it.title)}: see it larger"><img src="${esc(it.thumb || it.src)}" alt="${esc(it.title)}" loading="lazy"></button>`;
@@ -250,8 +288,11 @@ const zoomDlg = () => $("lightbox");
 function hashWith(key) {
   const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
   const params = new URLSearchParams(query);
-  if (key) params.set("view", key);
-  else params.delete("view");
+  if (key) {
+    params.set("view", key);
+  } else {
+    params.delete("view");
+  }
   const q = params.toString();
   return "#" + (path || "/") + (q ? "?" + q : "");
 }
@@ -289,8 +330,11 @@ function fillZoom(i) {
   $("lb-count").textContent = several ? `${i + 1} of ${zoomList.length}` : "";
   $("lb-prev").hidden = $("lb-next").hidden = !several;
   // Fetch the neighbours now so stepping to them is instant.
-  for (const d of [-1, 1])
-    if (several) new Image().src = zoomList[(i + d + zoomList.length) % zoomList.length].src;
+  for (const d of [-1, 1]) {
+    if (several) {
+      new Image().src = zoomList[(i + d + zoomList.length) % zoomList.length].src;
+    }
+  }
 }
 
 // Open the large view at the picture named 'key', or close it when there's none.
@@ -299,7 +343,9 @@ function showZoom(key) {
   const i = key ? zoomList.findIndex((z) => z.key === key) : -1;
   if (i < 0) {
     zoomPushed = false;
-    if (dlg.open) dlg.close();
+    if (dlg.open) {
+      dlg.close();
+    }
     return;
   }
   fillZoom(i);
@@ -327,7 +373,9 @@ function closeZoom() {
 }
 
 function stepZoom(d) {
-  if (zoomList.length < 2) return;
+  if (zoomList.length < 2) {
+    return;
+  }
   const i = (zoomAt + d + zoomList.length) % zoomList.length;
   history.replaceState(null, "", hashWith(zoomList[i].key));
   fillZoom(i);
@@ -359,7 +407,9 @@ function setUpZoom() {
   });
   // A click on the dimmed area around the picture closes it.
   dlg.addEventListener("click", (ev) => {
-    if (ev.target === dlg || ev.target.classList.contains("lb-stage")) closeZoom();
+    if (ev.target === dlg || ev.target.classList.contains("lb-stage")) {
+      closeZoom();
+    }
   });
   dlg.addEventListener("keydown", (ev) => {
     if (ev.key === "Tab") {
@@ -378,10 +428,16 @@ function setUpZoom() {
       }
       return;
     }
-    if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
-    if (ev.key === "ArrowLeft") stepZoom(-1);
-    else if (ev.key === "ArrowRight") stepZoom(1);
-    else return;
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) {
+      return;
+    }
+    if (ev.key === "ArrowLeft") {
+      stepZoom(-1);
+    } else if (ev.key === "ArrowRight") {
+      stepZoom(1);
+    } else {
+      return;
+    }
     ev.preventDefault();
   });
   // Swipe left or right on a phone.
@@ -393,18 +449,24 @@ function setUpZoom() {
   );
   dlg.addEventListener("touchend", (ev) => {
     const t = ev.changedTouches[0];
-    if (!touch || !t) return;
+    if (!touch || !t) {
+      return;
+    }
     const dx = t.clientX - touch.clientX,
       dy = t.clientY - touch.clientY;
     touch = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) stepZoom(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+      stepZoom(dx < 0 ? 1 : -1);
+    }
   });
   dlg.addEventListener("close", () => {
     document.body.classList.remove("lb-open");
     $("lb-img").removeAttribute("src");
     // Back to the picture that was open last, if it's still on the page.
     const btn = document.querySelector(`[data-zoom="${zoomAt}"]`) || zoomBackTo;
-    if (btn && document.contains(btn)) btn.focus({ preventScroll: false });
+    if (btn && document.contains(btn)) {
+      btn.focus({ preventScroll: false });
+    }
     zoomAt = -1;
   });
 }
@@ -427,20 +489,26 @@ const isNew = (p) =>
 const guideStarted = (gid) => DATA.places.some((p) => p.entries.some((e) => e.guide === gid));
 // How far a guide has been entered: "pp. 9–29", "Complete" or "Not started yet".
 function coverage(g) {
-  if (g.complete) return "Complete";
+  if (g.complete) {
+    return "Complete";
+  }
   const nums = DATA.places.flatMap((p) =>
     p.entries
       .filter((e) => e.guide === g.id)
       .flatMap((e) => (String(e.page).match(/\d+/g) || []).map(Number)),
   );
-  if (!nums.length) return guideStarted(g.id) ? "Started" : "Not started yet";
+  if (!nums.length) {
+    return guideStarted(g.id) ? "Started" : "Not started yet";
+  }
   const lo = Math.min(...nums),
     hi = Math.max(...nums);
   return lo === hi ? `p. ${lo}` : `pp. ${lo}–${hi}`;
 }
 // A link to the scan, opened at the passage's page when the page is a plain number.
 function scanLink(g, page) {
-  if (!g.scan_url) return "";
+  if (!g.scan_url) {
+    return "";
+  }
   const n = /^\s*\d+/.test(String(page)) ? firstNum(page) : 0;
   const ia = /archive\.org\/details\//.test(g.scan_url);
   const url = n && ia ? `${g.scan_url.replace(/\/?$/, "/")}page/${n}/` : g.scan_url;
@@ -544,7 +612,9 @@ function renderKey() {
 
 function fillSelect(id, pairs) {
   const sel = $(id);
-  for (const [value, text] of pairs) sel.add(new Option(text, value));
+  for (const [value, text] of pairs) {
+    sel.add(new Option(text, value));
+  }
 }
 
 // Kinds of place picked with the buttons; none picked shows every kind.
@@ -594,14 +664,22 @@ function setUpFilters() {
       `${g.short_title} (${g.year})${guideStarted(g.id) ? "" : " (coming soon)"}`,
     ]),
   );
-  for (const sel of [$("f-kind"), $("f-guide")])
-    for (const o of sel.options) if (o.text.endsWith("(coming soon)")) o.disabled = true;
+  for (const sel of [$("f-kind"), $("f-guide")]) {
+    for (const o of sel.options) {
+      if (o.text.endsWith("(coming soon)")) {
+        o.disabled = true;
+      }
+    }
+  }
   // Search hints: three real places with a passage, picked at random each visit.
   const towns = DATA.places.filter((p) => p.category === "town" && p.entries.some(hasPassage));
   const hints = [];
-  while (towns.length && hints.length < 3)
+  while (towns.length && hints.length < 3) {
     hints.push(towns.splice(Math.floor(Math.random() * towns.length), 1)[0].name);
-  if (hints.length) $("search").placeholder = hints.join(", ") + "…";
+  }
+  if (hints.length) {
+    $("search").placeholder = hints.join(", ") + "…";
+  }
   fillSelect("f-status", Object.entries(STATUS_LABELS));
   fillSelect(
     "f-tag",
@@ -633,15 +711,18 @@ function setUpFilters() {
     $(id).addEventListener("input", applyFilters);
   }
   $("clear").addEventListener("click", () => {
-    for (const id of ["search", "f-kind", "f-guide", "f-status", "f-tag", "f-era"])
+    for (const id of ["search", "f-kind", "f-guide", "f-status", "f-tag", "f-era"]) {
       $(id).value = "";
+    }
     $("f-illus").checked = $("f-visited").checked = $("f-empty").checked = false;
     clearCategoryButtons();
     applyFilters();
   });
   $("list").addEventListener("click", (ev) => {
     const b = ev.target.closest("button[data-id]");
-    if (b) showOnMap(b.dataset.id);
+    if (b) {
+      showOnMap(b.dataset.id);
+    }
   });
 }
 
@@ -747,7 +828,9 @@ function applyFilters() {
 
 function showOnMap(id) {
   const m = markers[id];
-  if (!m || !map) return;
+  if (!m || !map) {
+    return;
+  }
   if (location.hash.replace(/\?.*/, "") !== "#/") {
     location.hash = "#/?place=" + id;
     return;
@@ -756,18 +839,27 @@ function showOnMap(id) {
     map.setView(m.getLatLng(), Math.max(map.getZoom(), 8));
     m.openPopup();
   };
-  if (cluster.zoomToShowLayer && cluster.hasLayer(m)) cluster.zoomToShowLayer(m, open);
-  else open();
-  if (window.innerWidth < 760) $("map").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (cluster.zoomToShowLayer && cluster.hasLayer(m)) {
+    cluster.zoomToShowLayer(m, open);
+  } else {
+    open();
+  }
+  if (window.innerWidth < 760) {
+    $("map").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 function showMap(params) {
   $("map-page").hidden = false;
   $("page").innerHTML = "";
-  if (!map) return;
+  if (!map) {
+    return;
+  }
   map.invalidateSize();
   if (params.get("guide") && guides[params.get("guide")]) {
-    for (const id of ["search", "f-kind", "f-status", "f-tag", "f-era"]) $(id).value = "";
+    for (const id of ["search", "f-kind", "f-status", "f-tag", "f-era"]) {
+      $(id).value = "";
+    }
     $("f-illus").checked = $("f-visited").checked = false;
     clearCategoryButtons();
     $("f-guide").value = params.get("guide");
@@ -775,13 +867,17 @@ function showMap(params) {
   }
   if (!mapFitted) {
     const pts = DATA.places.map((p) => [p.lat, p.lon]);
-    if (pts.length === 1) map.setView(pts[0], 8);
-    else if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.2));
+    if (pts.length === 1) {
+      map.setView(pts[0], 8);
+    } else if (pts.length) {
+      map.fitBounds(L.latLngBounds(pts).pad(0.2));
+    }
     mapFitted = true;
   }
   const visible = DATA.places.filter(matches);
-  if (params.get("guide") && visible.length)
+  if (params.get("guide") && visible.length) {
     map.fitBounds(L.latLngBounds(visible.map((p) => [p.lat, p.lon])).pad(0.2), { maxZoom: 9 });
+  }
   const want = params.get("place");
   if (want && places[want]) {
     // If the current filters hide this place, clear them so its marker is back on the map.
@@ -800,7 +896,9 @@ function showMap(params) {
 
 // "Read more": related books and articles, from read_more in the data. Nothing shows when the list is empty.
 function readMore(items) {
-  if (!items || !items.length) return "";
+  if (!items || !items.length) {
+    return "";
+  }
   return `<section class="panel read-more"><h2>Read more</h2><ul>${items.map((h) => `<li>${h}</li>`).join("")}</ul></section>`;
 }
 
@@ -812,12 +910,16 @@ function crumbs(...parts) {
 function loadPlaceDetails(id) {
   return fetch(`places/${encodeURIComponent(id)}.json?v=${DATA.version || ""}`)
     .then((r) => {
-      if (!r.ok) throw new Error(`places/${id}.json: ${r.status}`);
+      if (!r.ok) {
+        throw new Error(`places/${id}.json: ${r.status}`);
+      }
       return r.json();
     })
     .then((d) => {
       // The site was updated since this page loaded: the entries may no longer line up.
-      if (d.version !== DATA.version) throw new Error("stale");
+      if (d.version !== DATA.version) {
+        throw new Error("stale");
+      }
       const p = places[id];
       p.notes_html = d.notes_html;
       p.entries.forEach((e, i) => Object.assign(e, d.entries[i]));
@@ -827,7 +929,9 @@ function loadPlaceDetails(id) {
 
 function placePage(id) {
   const p = places[id];
-  if (!p) return notFound("No place with that name yet.");
+  if (!p) {
+    return notFound("No place with that name yet.");
+  }
   const others = new Set([...p.former_names, ...p.entries.map((e) => e.name_in_guide)]);
   others.delete(p.name);
   const illus = illustrationsFor(id).filter((it) => it.src); // only ones with a picture
@@ -957,23 +1061,36 @@ const FIRST_ROWS = 150;
 let laterRows = [];
 function addLaterRows() {
   const body = document.querySelector("#places-table tbody");
-  if (!body || !laterRows.length) return;
+  if (!body || !laterRows.length) {
+    return;
+  }
   const q = ($("places-search")?.value || "").trim().toLowerCase();
   body.insertAdjacentHTML("beforeend", laterRows.splice(0, 400).join(""));
-  if (q) for (const tr of body.rows) tr.hidden = !tr.dataset.names.includes(q);
-  if (laterRows.length) setTimeout(addLaterRows, 0);
+  if (q) {
+    for (const tr of body.rows) {
+      tr.hidden = !tr.dataset.names.includes(q);
+    }
+  }
+  if (laterRows.length) {
+    setTimeout(addLaterRows, 0);
+  }
 }
 function placesPage() {
   // A to Z, with each place's sub-places right under it, indented.
   const sorted = [];
   const add = (q, depth) => {
     sorted.push({ ...q, depth });
-    for (const k of childrenOf(q.id)) if (depth < 50) add(k, depth + 1);
+    for (const k of childrenOf(q.id)) {
+      if (depth < 50) {
+        add(k, depth + 1);
+      }
+    }
   };
   for (const q of DATA.places
     .filter((q) => !q.parent || !places[q.parent])
-    .sort((a, b) => a.name.localeCompare(b.name)))
+    .sort((a, b) => a.name.localeCompare(b.name))) {
     add(q, 0);
+  }
   const rows = sorted.map(
     (
       p,
@@ -985,7 +1102,9 @@ function placesPage() {
   );
   // Draw the first rows now and the rest just after, so a long list opens quickly.
   laterRows = rows.slice(FIRST_ROWS);
-  if (laterRows.length) setTimeout(addLaterRows, 0);
+  if (laterRows.length) {
+    setTimeout(addLaterRows, 0);
+  }
   return `
     <h1>Places</h1>
     <p class="lede">Every place on the map, A to Z, with places inside a town listed under it. ${plural(sorted.length, "place")} so far.</p>
@@ -999,7 +1118,9 @@ function placesPage() {
 
 function guidesPage() {
   const byKind = {};
-  for (const g of DATA.guides) (byKind[g.kind] ||= []).push(g);
+  for (const g of DATA.guides) {
+    (byKind[g.kind] ||= []).push(g);
+  }
   return `
     <h1>Guides</h1>
     <p class="lede">The books on the map, by kind. Each guide is in the US public domain and links to a full scan.</p>
@@ -1034,7 +1155,9 @@ function placesIn(gid) {
 
 function guidePage(id) {
   const g = guides[id];
-  if (!g) return notFound("No guide with that id.");
+  if (!g) {
+    return notFound("No guide with that id.");
+  }
   const subtitle = g.title.startsWith(g.short_title)
     ? g.title.slice(g.short_title.length).replace(/^[:.\s]+/, "")
     : g.title;
@@ -1191,7 +1314,9 @@ const COLLECTION_KINDS = [
 
 // One line on where a collection's pictures come from; a book's links to its guide page.
 function collectionSource(c) {
-  if (!c.source) return "";
+  if (!c.source) {
+    return "";
+  }
   const g = c.kind === "book" && guides[c.guide];
   return g ? `<a href="#/guide/${esc(g.id)}">${esc(c.source)}</a>` : esc(c.source);
 }
@@ -1231,7 +1356,9 @@ function illustrationsPage() {
 
 function collectionPage(id) {
   const c = collections[id];
-  if (!c) return notFound("No collection with that id.");
+  if (!c) {
+    return notFound("No collection with that id.");
+  }
   const books = DATA.guides.filter((g) => c.items.some((it) => it.guide === g.id));
   return `
     ${crumbs(["Illustrations", "#/illustrations"], [c.title])}
@@ -1312,8 +1439,11 @@ function route() {
       nav === section ||
       (nav === "places" && section === "place") ||
       (nav === "guides" && section === "guide");
-    if (on) a.setAttribute("aria-current", "page");
-    else a.removeAttribute("aria-current");
+    if (on) {
+      a.setAttribute("aria-current", "page");
+    } else {
+      a.removeAttribute("aria-current");
+    }
   }
 
   if (!section) {
@@ -1383,8 +1513,11 @@ function route() {
   // Jump to a section (#/about/contact, #/place/x/get-there) or to the top.
   const target = section === "place" ? sub : id;
   const el = target && $(target);
-  if (el && section !== "illustrations") el.scrollIntoView({ block: "start" });
-  else window.scrollTo(0, 0);
+  if (el && section !== "illustrations") {
+    el.scrollIntoView({ block: "start" });
+  } else {
+    window.scrollTo(0, 0);
+  }
   shownBase = base;
   showZoom(view);
 }
@@ -1410,7 +1543,9 @@ document.addEventListener("click", (ev) => {
     box.querySelector(".full").hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
     toggle.textContent = open ? "Show less ▴" : toggle.dataset.more;
-    if (!open) box.scrollIntoView({ block: "nearest" });
+    if (!open) {
+      box.scrollIntoView({ block: "nearest" });
+    }
     return;
   }
   const copy = ev.target.closest("[data-copy]");
@@ -1420,21 +1555,26 @@ document.addEventListener("click", (ev) => {
       copy.textContent = "Copied!";
       setTimeout(() => (copy.textContent = "Copy coordinates"), 1600);
     };
-    if (navigator.clipboard)
+    if (navigator.clipboard) {
       navigator.clipboard.writeText(text).then(done, () => prompt("Copy these coordinates:", text));
-    else prompt("Copy these coordinates:", text);
+    } else {
+      prompt("Copy these coordinates:", text);
+    }
   }
 });
 document.addEventListener("input", (ev) => {
   if (ev.target.id === "places-search") {
     const q = ev.target.value.trim().toLowerCase();
-    for (const tr of document.querySelectorAll("#places-table tbody tr"))
+    for (const tr of document.querySelectorAll("#places-table tbody tr")) {
       tr.hidden = q && !tr.dataset.names.includes(q);
+    }
   }
 });
 document.addEventListener("change", (ev) => {
   const form = ev.target.closest("#compare-form");
-  if (form) location.hash = "#/compare?" + new URLSearchParams(new FormData(form)).toString();
+  if (form) {
+    location.hash = "#/compare?" + new URLSearchParams(new FormData(form)).toString();
+  }
 });
 
 const MARQUEE_SPEED = 50; // pixels per second
@@ -1443,7 +1583,9 @@ const MARQUEE_SPEED = 50; // pixels per second
 
 function showFrame(data) {
   const s = data.site || {};
-  if (s.tagline) $("tagline").textContent = s.tagline;
+  if (s.tagline) {
+    $("tagline").textContent = s.tagline;
+  }
   if (s.intro) {
     $("intro").textContent = s.intro;
     $("intro").hidden = false;
@@ -1475,18 +1617,23 @@ function showFrame(data) {
       $("marquee").style.setProperty("--marquee-time", `${(w * copies) / MARQUEE_SPEED}s`);
     };
     fill();
-    if (document.fonts) document.fonts.ready.then(fill); // the width changes once the font loads
+    if (document.fonts) {
+      document.fonts.ready.then(fill);
+    } // the width changes once the font loads
     let resizeTimer;
     window.addEventListener("resize", () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(fill, 250);
     });
   }
-  if (data.updated)
+  if (data.updated) {
     $("updated").innerHTML = " <span class=sep>·</span> Last updated " + fmtDate(data.updated);
+  }
 
   const code = s.goatcounter;
-  if (!code) return;
+  if (!code) {
+    return;
+  }
   const base = `https://${code}.goatcounter.com`;
   // Count this visit.
   const script = document.createElement("script");
@@ -1499,7 +1646,9 @@ function showFrame(data) {
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((res) => {
       const digits = String(res.count || "").replace(/\D/g, "");
-      if (!digits) return;
+      if (!digits) {
+        return;
+      }
       $("visitor-digits").innerHTML = digits
         .padStart(6, "0")
         .split("")
