@@ -241,16 +241,21 @@ function credits(word, names = []) {
       : `${linked.slice(0, -1).join(", ")} and ${linked[linked.length - 1]}`;
   return `${word} ${list}`;
 }
-// A picture with its caption. The inline picture is the small copy the build makes (it.thumb);
-// clicking it opens the full-size one in the large view.
-function figure(item, cls = "") {
+// The stand-in shown where a picture hasn't been added yet.
+function missingImage() {
+  return `<div class="img-missing">Image coming soon</div>`;
+}
+// A picture with its caption. The inline picture is the small copy the build makes (item.thumb);
+// clicking it opens the full-size one in the large view. showBook is false when the gallery
+// already names the one book all its pictures come from.
+function figure(item, showBook = true) {
   const guide = guides[item.guide];
   // The book on one line, then page, material and signatures, so a dot never starts a line.
   const rest = [esc(pageRef(item.page)), esc(item.material), credits("signed", item.signed)].filter(
     Boolean,
   );
   const bits = [
-    guide ? `<i>${esc(guide.short_title)}</i>` : "",
+    guide && showBook ? `<i>${esc(guide.short_title)}</i>` : "",
     rest.join(" <span class=sep>·</span> "),
   ].filter(Boolean);
   // Name the place it shows, unless this is that place's own page.
@@ -258,10 +263,25 @@ function figure(item, cls = "") {
     item.place && places[item.place] && item.place !== currentPlace
       ? `<br><a href="#/place/${esc(item.place)}">${esc(places[item.place].name)}</a>`
       : "";
-  return `<figure class="illus ${cls}">
-    ${item.src ? zoomable(item) : `<div class="img-missing">Image coming soon</div>`}
+  return `<figure class="illus">
+    ${item.src ? zoomable(item) : missingImage()}
     <figcaption><strong>${esc(item.title)}</strong>${bits.map((line) => "<br>" + line).join("")}${where}</figcaption>
   </figure>`;
+}
+
+// A grid of pictures, each opening the large view; used on place pages and collection pages.
+// When every picture comes from one book, the book is named once above the grid instead of
+// under each picture.
+// Its words come from gallery: in data/site.yml.
+function gallery(items) {
+  const words = DATA.site.gallery;
+  const bookIds = new Set(items.map((item) => item.guide));
+  const oneBook = bookIds.size === 1 ? guides[items[0].guide] : null;
+  const from = oneBook
+    ? esc(words.from_book).replace("{book}", `<i>${esc(oneBook.short_title)}</i>`) + " "
+    : "";
+  return `<p class="meta">${from}${esc(words.hint)}</p>
+    <div class="illus-grid">${items.map((item) => figure(item, !oneBook)).join("")}</div>`;
 }
 
 // ---- Large view of an illustration --------------------------------------------------
@@ -270,7 +290,7 @@ function figure(item, cls = "") {
 
 let zoomList = []; // the pictures on the page now showing, in order
 let currentPlace = ""; // the place whose page is showing, if any
-// The picture as a button that opens the large view. 'it' needs src and title; guide, page,
+// The picture as a button that opens the large view. 'item' needs src and title; guide, page,
 // material, signatures, stamps and place are shown when there.
 function zoomable(item) {
   let index = zoomList.findIndex((shown) => shown.src === item.src);
@@ -291,7 +311,7 @@ function zoomable(item) {
 let zoomAt = -1,
   zoomPushed = false, // true when opening it added a step to the browser's history
   zoomBackTo = null;
-const zoomDlg = () => $("lightbox");
+const zoomDialog = () => $("lightbox");
 
 // The address of this page with ?view= set to 'key' (or removed when key is empty).
 function hashWith(key) {
@@ -348,20 +368,20 @@ function fillZoom(index) {
 
 // Open the large view at the picture named 'key', or close it when there's none.
 function showZoom(key) {
-  const dlg = zoomDlg();
+  const dialog = zoomDialog();
   const index = key ? zoomList.findIndex((shown) => shown.key === key) : -1;
   if (index < 0) {
     zoomPushed = false;
-    if (dlg.open) {
-      dlg.close();
+    if (dialog.open) {
+      dialog.close();
     }
     return;
   }
   fillZoom(index);
-  if (!dlg.open) {
+  if (!dialog.open) {
     zoomBackTo = document.activeElement;
     document.body.classList.add("lb-open");
-    dlg.showModal();
+    dialog.showModal();
     $("lb-close").focus();
   }
 }
@@ -405,59 +425,59 @@ function setUpZoom() {
       </div>
     </dialog>`,
   );
-  const dlg = zoomDlg();
+  const dialog = zoomDialog();
   $("lb-close").addEventListener("click", closeZoom);
   $("lb-prev").addEventListener("click", () => stepZoom(-1));
   $("lb-next").addEventListener("click", () => stepZoom(1));
   // Esc
-  dlg.addEventListener("cancel", (ev) => {
-    ev.preventDefault();
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
     closeZoom();
   });
   // A click on the dimmed area around the picture closes it.
-  dlg.addEventListener("click", (ev) => {
-    if (ev.target === dlg || ev.target.classList.contains("lb-stage")) {
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog || event.target.classList.contains("lb-stage")) {
       closeZoom();
     }
   });
-  dlg.addEventListener("keydown", (ev) => {
-    if (ev.key === "Tab") {
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") {
       // Keep the keyboard inside the large view until it's closed.
-      const stops = [...dlg.querySelectorAll("button, a[href]")].filter(
-        (el) => !el.hidden && el.offsetParent,
+      const stops = [...dialog.querySelectorAll("button, a[href]")].filter(
+        (element) => !element.hidden && element.offsetParent,
       );
       const first = stops[0],
         last = stops[stops.length - 1];
-      if (ev.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && document.activeElement === first) {
         last.focus();
-        ev.preventDefault();
-      } else if (!ev.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+      } else if (!event.shiftKey && document.activeElement === last) {
         first.focus();
-        ev.preventDefault();
+        event.preventDefault();
       }
       return;
     }
-    if (ev.altKey || ev.ctrlKey || ev.metaKey) {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
-    if (ev.key === "ArrowLeft") {
+    if (event.key === "ArrowLeft") {
       stepZoom(-1);
-    } else if (ev.key === "ArrowRight") {
+    } else if (event.key === "ArrowRight") {
       stepZoom(1);
     } else {
       return;
     }
-    ev.preventDefault();
+    event.preventDefault();
   });
   // Swipe left or right on a phone.
   let touch = null;
-  dlg.addEventListener(
+  dialog.addEventListener(
     "touchstart",
-    (ev) => (touch = ev.touches.length === 1 ? ev.touches[0] : null),
+    (event) => (touch = event.touches.length === 1 ? event.touches[0] : null),
     { passive: true },
   );
-  dlg.addEventListener("touchend", (ev) => {
-    const endTouch = ev.changedTouches[0];
+  dialog.addEventListener("touchend", (event) => {
+    const endTouch = event.changedTouches[0];
     if (!touch || !endTouch) {
       return;
     }
@@ -468,7 +488,7 @@ function setUpZoom() {
       stepZoom(dx < 0 ? 1 : -1);
     }
   });
-  dlg.addEventListener("close", () => {
+  dialog.addEventListener("close", () => {
     document.body.classList.remove("lb-open");
     $("lb-img").removeAttribute("src");
     // Back to the picture that was open last, if it's still on the page.
@@ -550,6 +570,7 @@ function markerIcon(place, extraClass = "") {
   });
 }
 
+// The OpenStreetMap background, shared by the big map and the small one.
 function tileLayer() {
   return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 18,
@@ -741,8 +762,8 @@ function setUpFilters() {
     clearCategoryButtons();
     applyFilters();
   });
-  $("list").addEventListener("click", (ev) => {
-    const button = ev.target.closest("button[data-id]");
+  $("list").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-id]");
     if (button) {
       showOnMap(button.dataset.id);
     }
@@ -962,7 +983,8 @@ const MINIMAP_ZOOM = 8;
 const MINIMAP_NEARBY = 40; // most nearby places to show around it
 let minimap = null;
 
-// Draws the small map on a place page: the place in the middle, with nearby places faded around it.
+// Draws the small map in a place page's "Get there" box: the place in the middle, with nearby
+// places as small dots around it. Clicking a dot opens that place's page.
 function setUpMinimap(place) {
   if (minimap) {
     minimap.remove();
@@ -975,9 +997,7 @@ function setUpMinimap(place) {
   const touch = L.Browser.mobile;
   minimap = L.map(holder, {
     scrollWheelZoom: false,
-    dragging: !touch,
-    tap: false,
-    attributionControl: true,
+    dragging: !touch, // on a phone, a finger on the map scrolls the page instead
   }).setView([place.lat, place.lon], MINIMAP_ZOOM);
   tileLayer().addTo(minimap);
   const here = L.latLng(place.lat, place.lon);
@@ -1113,7 +1133,7 @@ function placePage(id) {
           ${place.notes_html || ""}
           ${place.tags.length ? `<p class="tags">${place.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join(" ")}</p>` : ""}
         </section>
-        ${illus.length ? `<section class="illus-row">${illus.map((item) => figure(item)).join("")}</section>` : ""}
+        ${illus.length ? `<section class="panel"><h2>${esc(DATA.site.gallery.place_heading)}</h2>${gallery(illus)}</section>` : ""}
         ${
           kids.length
             ? `<section class="panel"><h2>Places in ${esc(place.name)}</h2>
@@ -1127,8 +1147,8 @@ function placePage(id) {
       <div class="place-side">
         <section class="panel" id="get-there">
           <h2>Get there</h2>
-          <div id="minimap" class="minimap" role="img" aria-label="Map showing where ${esc(place.name)} is"></div>
-          <p class="minimap-link"><a href="#/?place=${esc(place.id)}">Show on the big map →</a></p>
+          <div id="minimap" class="minimap" role="img" aria-label="${esc(DATA.site.minimap.label.replace("{place}", place.name))}"></div>
+          <p class="minimap-link"><a href="#/?place=${esc(place.id)}">${esc(DATA.site.minimap.big_map_link)}</a></p>
           <p class="meta">${lat}, ${lon}${place.coords_source ? " <span class=sep>·</span> " + esc(place.coords_source) : ""}${place.precision !== "exact" ? ` <span class=sep>·</span> <span class="approx">${esc(place.precision)} location</span>` : ""}</p>
           <p class="buttons">
             <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" rel="noopener">Google Maps ↗</a>
@@ -1152,8 +1172,8 @@ function addLaterRows() {
   const query = ($("places-search")?.value || "").trim().toLowerCase();
   body.insertAdjacentHTML("beforeend", laterRows.splice(0, 400).join(""));
   if (query) {
-    for (const tr of body.rows) {
-      tr.hidden = !tr.dataset.names.includes(query);
+    for (const row of body.rows) {
+      row.hidden = !row.dataset.names.includes(query);
     }
   }
   if (laterRows.length) {
@@ -1425,7 +1445,7 @@ function collectionCard(collection) {
   const picture = collection.cover_thumb || collection.cover || first.thumb || first.src;
   return `
       <a class="card" href="#/illustrations/${esc(collection.id)}">
-        ${picture ? `<img src="${esc(picture)}" alt="" loading="lazy">` : `<div class="img-missing">Image coming soon</div>`}
+        ${picture ? `<img src="${esc(picture)}" alt="" loading="lazy">` : missingImage()}
         <h2>${esc(collection.title)}</h2>
         <p class="meta">${[collection.items.length ? plural(collection.items.length, "item") : "Coming soon", esc(collection.source), esc(collection.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
       </a>`;
@@ -1472,19 +1492,14 @@ function collectionPage(id) {
       ${collection.cover ? `<img class="collection-cover" src="${esc(collection.cover)}" alt="">` : ""}
     </div>
     <section class="panel">
-      <h2>The illustrations</h2>
-      ${
-        collection.items.length
-          ? `<p class="meta">Click or tap a picture to see it larger.</p>
-             <div class="illus-grid">${collection.items.map((item) => figure(item)).join("")}</div>`
-          : underConstruction("Coming soon.")
-      }
+      <h2>${esc(DATA.site.gallery.collection_heading)}</h2>
+      ${collection.items.length ? gallery(collection.items) : underConstruction("Coming soon.")}
     </section>
     ${
       books.length
         ? `<section class="panel"><h2>Books that use them</h2>
       <table class="table"><thead><tr><th>Book</th><th>Year</th><th>Publisher</th><th>Illustrations</th></tr></thead>
-      <tbody>${books.map((guide) => `<tr><td><a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a>, ${esc(guide.author)}</td><td>${esc(guide.year)}</td><td>${esc(guide.publisher)}</td><td>${collection.items.filter((it) => it.guide === guide.id).length}</td></tr>`).join("")}</tbody></table>
+      <tbody>${books.map((guide) => `<tr><td><a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a>, ${esc(guide.author)}</td><td>${esc(guide.year)}</td><td>${esc(guide.publisher)}</td><td>${collection.items.filter((item) => item.guide === guide.id).length}</td></tr>`).join("")}</tbody></table>
     </section>`
         : ""
     }`;
@@ -1564,9 +1579,9 @@ function route() {
         $("page").innerHTML = `<p class="panel loading">Loading ${esc(places[id].name)}…</p>`;
         const here = location.hash;
         loadPlaceDetails(id)
-          .catch((err) => {
-            places[id].loaded = err.message === "stale" ? "stale" : "failed";
-            console.error(err);
+          .catch((error) => {
+            places[id].loaded = error.message === "stale" ? "stale" : "failed";
+            console.error(error);
           })
           .then(() => location.hash === here && route());
         return;
@@ -1614,9 +1629,9 @@ function route() {
 
   // Jump to a section (#/about/contact, #/place/x/get-there) or to the top.
   const target = section === "place" ? sub : id;
-  const el = target && $(target);
-  if (el && section !== "illustrations") {
-    el.scrollIntoView({ block: "start" });
+  const element = target && $(target);
+  if (element && section !== "illustrations") {
+    element.scrollIntoView({ block: "start" });
   } else {
     window.scrollTo(0, 0);
   }
@@ -1625,19 +1640,19 @@ function route() {
 }
 
 // Page interactions that need JavaScript.
-document.addEventListener("click", (ev) => {
-  if (ev.target.closest(".skip")) {
+document.addEventListener("click", (event) => {
+  if (event.target.closest(".skip")) {
     // Jump to the content without changing the address (the router owns the #).
-    ev.preventDefault();
+    event.preventDefault();
     $("view").focus();
     return;
   }
-  const zoom = ev.target.closest("[data-zoom]");
+  const zoom = event.target.closest("[data-zoom]");
   if (zoom) {
     openZoom(Number(zoom.dataset.zoom));
     return;
   }
-  const toggle = ev.target.closest("[data-passage]");
+  const toggle = event.target.closest("[data-passage]");
   if (toggle) {
     const box = toggle.closest(".entry");
     const open = toggle.getAttribute("aria-expanded") !== "true";
@@ -1650,7 +1665,7 @@ document.addEventListener("click", (ev) => {
     }
     return;
   }
-  const copy = ev.target.closest("[data-copy]");
+  const copy = event.target.closest("[data-copy]");
   if (copy) {
     const text = copy.dataset.copy;
     const done = () => {
@@ -1664,16 +1679,16 @@ document.addEventListener("click", (ev) => {
     }
   }
 });
-document.addEventListener("input", (ev) => {
-  if (ev.target.id === "places-search") {
-    const query = ev.target.value.trim().toLowerCase();
-    for (const tr of document.querySelectorAll("#places-table tbody tr")) {
-      tr.hidden = query && !tr.dataset.names.includes(query);
+document.addEventListener("input", (event) => {
+  if (event.target.id === "places-search") {
+    const query = event.target.value.trim().toLowerCase();
+    for (const row of document.querySelectorAll("#places-table tbody tr")) {
+      row.hidden = query && !row.dataset.names.includes(query);
     }
   }
 });
-document.addEventListener("change", (ev) => {
-  const form = ev.target.closest("#compare-form");
+document.addEventListener("change", (event) => {
+  const form = event.target.closest("#compare-form");
   if (form) {
     location.hash = "#/compare?" + new URLSearchParams(new FormData(form)).toString();
   }
@@ -1692,11 +1707,11 @@ function showFrame(data) {
     $("intro").textContent = site.intro;
     $("intro").hidden = false;
   }
-  $("marquee-pause").addEventListener("click", (ev) => {
+  $("marquee-pause").addEventListener("click", (event) => {
     const paused = $("marquee").classList.toggle("paused");
-    ev.currentTarget.setAttribute("aria-pressed", String(paused));
-    ev.currentTarget.firstElementChild.textContent = paused ? "▶" : "⏸";
-    ev.currentTarget.lastElementChild.textContent = paused
+    event.currentTarget.setAttribute("aria-pressed", String(paused));
+    event.currentTarget.firstElementChild.textContent = paused ? "▶" : "⏸";
+    event.currentTarget.lastElementChild.textContent = paused
       ? "Play the scrolling text"
       : "Pause the scrolling text";
   });
@@ -1783,8 +1798,8 @@ fetch("data.json")
     window.addEventListener("hashchange", route);
     route();
   })
-  .catch((err) => {
+  .catch((error) => {
     $("page").innerHTML =
-      `<p class="panel">Could not load the data (${esc(err.message)}). If you opened index.html directly, run the local preview instead (see README).</p>`;
-    console.error(err);
+      `<p class="panel">Could not load the data (${esc(error.message)}). If you opened index.html directly, run the local preview instead (see README).</p>`;
+    console.error(error);
   });

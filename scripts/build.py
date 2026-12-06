@@ -533,7 +533,27 @@ def resize_images(folder):
         print(f"Shrank {len(shrunk)} image(s) wider or taller than {MAX_IMAGE}px: " + ", ".join(shrunk))
 
 
-SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": ""}
+GALLERY_DEFAULTS = {
+    "place_heading": "Illustrations",
+    "collection_heading": "The illustrations",
+    "hint": "Click or tap a picture to see it larger.",
+    "from_book": "From {book}.",
+}
+MINIMAP_DEFAULTS = {
+    "big_map_link": "Show on the big map →",
+    "label": "Map showing where {place} is",
+}
+SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": "",
+                 "gallery": GALLERY_DEFAULTS, "minimap": MINIMAP_DEFAULTS}
+
+
+def site_words(path, fields, name, defaults):
+    """A group of name: words lines in site.yml, like gallery:, with a default for each missing one."""
+    words = fields.get(name) or {}
+    if not isinstance(words, dict):
+        problem(path, f"{name} should be a list of name: words lines, like the sample in the file.")
+        words = {}
+    return {key: plain(words.get(key)) or default for key, default in defaults.items()}
 
 
 def load_site_settings():
@@ -561,6 +581,8 @@ def load_site_settings():
         "intro": plain(fields.get("intro")),
         "marquee": [plain(message) for message in marquee if plain(message)],
         "contact_email": plain(fields.get("contact_email")),
+        "gallery": site_words(path, fields, "gallery", GALLERY_DEFAULTS),
+        "minimap": site_words(path, fields, "minimap", MINIMAP_DEFAULTS),
     }
 
 
