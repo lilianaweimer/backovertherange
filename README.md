@@ -10,7 +10,7 @@ them and builds the map, and GitHub publishes it automatically.
 
 ```
 data/
-  site.yml                         tagline, scrolling marquee, gallery words, contact email, visitor counter
+  site.yml                         tagline, scrolling marquee, gallery and minimap words, contact email, visitor counter
   guides.yml                       one block per guide edition (wood-1889, ingersoll-1885, ...)
   places/colorado/denver-co.md     one file per real place: coordinates, today's status, your notes
                                    (filed by state; multi-state features go in places/regions/)
@@ -54,6 +54,16 @@ All the text on the site lives in plain files, so you never need to touch the HT
     collection_heading: The illustrations
     hint: Click or tap a picture to see it larger.
     from_book: From {book}.
+  ```
+
+- **The words with the small map on place pages** (in the "today" box): `minimap` in
+  `data/site.yml`. `big_map_link` is the link under the map that opens the place on the main map.
+  `label` is what screen readers say for the map; `{place}` becomes the place's name.
+
+  ```yaml
+  minimap:
+    big_map_link: Show on the big map →
+    label: Map showing where {place} is
   ```
 
 - **The Places page and the "Sort by" menu** (shared with the map): `places` in `data/site.yml`. In
@@ -455,9 +465,9 @@ opens and back beside the map when you leave.
   town, the town still shows, faded, so you can see where the sub-place is. Other sorts list
   sub-places on their own, with an "In Pueblo" line.
 
-To add a sort, give it a name in `places` in `data/site.yml` (and a default in `PLACES_DEFAULTS` in
-`scripts/build.py`), add it to the list of sorts in `setUpFilters()`, and add a matching branch in
-`sortPlaces()` in `site/app.js`:
+To add a sort, give it a name in `places` in `data/site.yml` (and its name in the `places` list in
+`SITE_WORDS` in `scripts/build.py`), add it to the list of sorts in `setUpFilters()`, and add a
+matching branch in `sortPlaces()` in `site/app.js`:
 
 ```yaml
 # data/site.yml, under places:
@@ -487,8 +497,8 @@ pictures from one book has no Book menu, and the Signed menu appears once some p
   title, author).
 - A collection: Book, Signed, Shows (a place or no place), and Sort by (page, title, place).
 
-To add a menu, put its words in `list_menus` in `data/site.yml` (with a default in
-`LIST_MENU_DEFAULTS` in `scripts/build.py`), add one entry to the list given to `listControls()`,
+To add a menu, put its words in `list_menus` in `data/site.yml` (and its name in the `list_menus`
+list in `SITE_WORDS` in `scripts/build.py`), add one entry to the list given to `listControls()`,
 then use its choice to filter:
 
 ```yaml
