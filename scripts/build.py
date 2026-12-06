@@ -533,7 +533,14 @@ def resize_images(folder):
         print(f"Shrank {len(shrunk)} image(s) wider or taller than {MAX_IMAGE}px: " + ", ".join(shrunk))
 
 
-SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": ""}
+GALLERY_DEFAULTS = {
+    "place_heading": "Illustrations",
+    "collection_heading": "The illustrations",
+    "hint": "Click or tap a picture to see it larger.",
+    "from_book": "From {book}.",
+}
+SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": "",
+                 "gallery": GALLERY_DEFAULTS}
 
 
 def load_site_settings():
@@ -552,6 +559,10 @@ def load_site_settings():
     if code and not ID_PATTERN.match(code):
         problem(path, f"goatcounter should be just the code, like backovertherange (got '{code}').")
         code = ""
+    gallery = fields.get("gallery") or {}
+    if not isinstance(gallery, dict):
+        problem(path, "gallery should be a list of name: words lines, like the sample in the file.")
+        gallery = {}
     marquee = fields.get("marquee") or []
     if isinstance(marquee, str):
         marquee = [marquee]
@@ -561,6 +572,7 @@ def load_site_settings():
         "intro": plain(fields.get("intro")),
         "marquee": [plain(message) for message in marquee if plain(message)],
         "contact_email": plain(fields.get("contact_email")),
+        "gallery": {key: plain(gallery.get(key)) or default for key, default in GALLERY_DEFAULTS.items()},
     }
 
 
