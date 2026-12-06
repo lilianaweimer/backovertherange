@@ -765,6 +765,14 @@ function setUpFilters() {
     clearTimeout(typing);
     typing = setTimeout(applyFilters, 150);
   });
+  // The sort menu's words come from data/site.yml.
+  const words = DATA.site.places;
+  $("sort-label").textContent = words.sort_label;
+  $("sort-note").textContent = words.sort_note;
+  fillSelect(
+    "sort",
+    ["name", "guide", "region", "status"].map((sort) => [sort, words[`sort_${sort}`]]),
+  );
   for (const id of [...FILTER_MENUS, ...FILTER_CHECKS, "sort"]) {
     $(id).addEventListener("input", applyFilters);
   }
@@ -1270,11 +1278,14 @@ function showPlacesFilters() {
 }
 
 function placesPage() {
+  const words = DATA.site.places;
   return `
     <h1>Places</h1>
-    <p class="lede">Every place on the map, ${DATA.places.length} so far. The filters and sort here are the same ones <a href="#/">the map</a> uses.</p>
+    <p class="lede">${esc(words.lede)
+      .replace("{count}", DATA.places.length)
+      .replace("{map}", `<a href="#/">${esc(words.map_link)}</a>`)}</p>
     <details class="filter-box" id="filter-box">
-      <summary>Filter places <span id="filter-on" class="more-count"></span></summary>
+      <summary>${esc(words.filter_heading)} <span id="filter-on" class="more-count"></span></summary>
       <div id="filter-slot"></div>
     </details>
     <div id="count-slot"></div>

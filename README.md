@@ -56,6 +56,25 @@ All the text on the site lives in plain files, so you never need to touch the HT
     from_book: From {book}.
   ```
 
+- **The Places page and the "Sort by" menu** (shared with the map): `places` in `data/site.yml`. In
+  `lede`, `{count}` becomes the number of places and `{map}` becomes a link to the map, worded as
+  `map_link`. `sort_note` shows when "Order in the guide" needs a book picked first.
+
+  ```yaml
+  places:
+    lede:
+      Every place on the map, {count} so far. The filters and sort here are the same ones {map}
+      uses.
+    map_link: the map
+    filter_heading: Filter places
+    sort_label: Sort by
+    sort_name: A to Z
+    sort_guide: Order in the guide
+    sort_region: Region
+    sort_status: Today
+    sort_note: Pick a book above to put the list in that book's page order.
+  ```
+
 - **An illustration collection's intro:** `intro` in `data/illustrations/<collection>.yml`.
 - **Colors and fonts:** the variables at the top of `site/style.css`.
 
@@ -420,12 +439,18 @@ opens and back beside the map when you leave.
   town, the town still shows, faded, so you can see where the sub-place is. Other sorts list
   sub-places on their own, with an "In Pueblo" line.
 
-To add a sort, add an `<option>` to the `sort` menu in `site/index.html` and a matching branch in
+To add a sort, give it a name in `places` in `data/site.yml` (and a default in `PLACES_DEFAULTS` in
+`scripts/build.py`), add it to the list of sorts in `setUpFilters()`, and add a matching branch in
 `sortPlaces()` in `site/app.js`:
 
-```html
-<!-- site/index.html -->
-<option value="category">Kind of place</option>
+```yaml
+# data/site.yml, under places:
+sort_category: Kind of place
+```
+
+```js
+// site/app.js, in setUpFilters()
+["name", "guide", "region", "status", "category"].map((sort) => [sort, words[`sort_${sort}`]]),
 ```
 
 ```js

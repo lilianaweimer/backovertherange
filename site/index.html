@@ -127,17 +127,10 @@
               <button type="button" class="linkish" id="clear">Clear filters</button>
             </p>
             <label class="sort-by"
-              >Sort by
-              <select id="sort">
-                <option value="name">A to Z</option>
-                <option value="guide">Order in the guide</option>
-                <option value="region">Region</option>
-                <option value="status">Today</option>
-              </select></label
-            >
-            <p id="sort-note" class="sort-note" hidden>
-              Pick a book above to put the list in that book’s page order.
-            </p>
+              ><span id="sort-label"></span>
+              <select id="sort"></select>
+            </label>
+            <p id="sort-note" class="sort-note" hidden></p>
           </div>
           <ol id="list" class="place-list"></ol>
         </aside>

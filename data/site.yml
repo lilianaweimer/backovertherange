@@ -23,6 +23,21 @@ gallery:
   hint: Click or tap a picture to see it larger.
   from_book: From {book}.
 
+# The words on the Places page and in the "Sort by" menu, which the map shares.
+# In lede, {count} becomes the number of places and {map} becomes a link to the map, worded as
+# map_link. sort_note shows when "Order in the guide" needs a book picked first.
+places:
+  lede:
+    Every place on the map, {count} so far. The filters and sort here are the same ones {map} uses.
+  map_link: the map
+  filter_heading: Filter places
+  sort_label: Sort by
+  sort_name: A to Z
+  sort_guide: Order in the guide
+  sort_region: Region
+  sort_status: Today
+  sort_note: Pick a book above to put the list in that book's page order.
+
 contact_email: hello@backovertherange.com
 
 # Visitor counter (GoatCounter, free, no cookies).
