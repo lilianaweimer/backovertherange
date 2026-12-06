@@ -539,6 +539,25 @@ let map = null,
   markers = {},
   mapFitted = false;
 
+// A place's map marker: its badge, the same on the big map and the small one on its page.
+function markerIcon(place, extraClass = "") {
+  return L.divIcon({
+    className: ["place-marker", extraClass].filter(Boolean).join(" "),
+    html: placeBadge(place),
+    iconSize: [MARKER_SIZE, MARKER_SIZE],
+    popupAnchor: [0, -MARKER_SIZE / 2],
+    tooltipAnchor: [MARKER_SIZE / 2, 0],
+  });
+}
+
+function tileLayer() {
+  return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  });
+}
+
 function setUpMap() {
   if (typeof L === "undefined") {
     $("map").innerHTML =
@@ -546,11 +565,7 @@ function setUpMap() {
     return;
   }
   map = L.map("map").setView([41, -112], 5);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18,
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(map);
+  tileLayer().addTo(map);
   cluster = L.markerClusterGroup
     ? L.markerClusterGroup({
         showCoverageOnHover: false,
@@ -560,15 +575,7 @@ function setUpMap() {
     : L.layerGroup();
   map.addLayer(cluster);
   for (const place of DATA.places) {
-    const marker = L.marker([place.lat, place.lon], {
-      icon: L.divIcon({
-        className: "place-marker",
-        html: placeBadge(place),
-        iconSize: [MARKER_SIZE, MARKER_SIZE],
-        popupAnchor: [0, -MARKER_SIZE / 2],
-        tooltipAnchor: [MARKER_SIZE / 2, 0],
-      }),
-    });
+    const marker = L.marker([place.lat, place.lon], { icon: markerIcon(place) });
     marker.bindTooltip(esc(place.name));
     marker.bindPopup(() => popupHtml(place), { maxWidth: 280, minWidth: 220 });
     markers[place.id] = marker;
@@ -949,6 +956,50 @@ function loadPlaceDetails(id) {
     });
 }
 
+// ---- The small map on a place page --------------------------------------------------
+
+const MINIMAP_ZOOM = 8;
+const MINIMAP_NEARBY = 40; // most nearby places to show around it
+let minimap = null;
+
+// Draws the small map on a place page: the place in the middle, with nearby places faded around it.
+function setUpMinimap(place) {
+  if (minimap) {
+    minimap.remove();
+    minimap = null;
+  }
+  const holder = $("minimap");
+  if (!place || !holder || typeof L === "undefined") {
+    return;
+  }
+  const touch = L.Browser.mobile;
+  minimap = L.map(holder, {
+    scrollWheelZoom: false,
+    dragging: !touch,
+    tap: false,
+    attributionControl: true,
+  }).setView([place.lat, place.lon], MINIMAP_ZOOM);
+  tileLayer().addTo(minimap);
+  const here = L.latLng(place.lat, place.lon);
+  const nearby = DATA.places
+    .filter((other) => other.id !== place.id && other.entries.length)
+    .filter((other) => other.lat !== place.lat || other.lon !== place.lon)
+    .map((other) => ({ other, distance: here.distanceTo([other.lat, other.lon]) }))
+    .sort((first, second) => first.distance - second.distance)
+    .slice(0, MINIMAP_NEARBY);
+  for (const { other } of nearby) {
+    const marker = L.marker([other.lat, other.lon], { icon: markerIcon(other, "nearby") });
+    marker.bindTooltip(esc(other.name));
+    marker.on("click", () => {
+      location.hash = "#/place/" + other.id;
+    });
+    marker.addTo(minimap);
+  }
+  L.marker(here, { icon: markerIcon(place, "here"), keyboard: false, zIndexOffset: 1000 })
+    .bindTooltip(esc(place.name))
+    .addTo(minimap);
+}
+
 function placePage(id) {
   const place = places[id];
   if (!place) {
@@ -1065,6 +1116,10 @@ function placePage(id) {
         ${pager}
       </div>
       <div class="place-side">
+        <section class="panel minimap-panel">
+          <div id="minimap" class="minimap" role="img" aria-label="Map showing where ${esc(place.name)} is"></div>
+          <p class="minimap-links">${place.precision !== "exact" ? `<span class="approx">${esc(label(place.precision))} location</span>` : ""}<a href="#/?place=${esc(place.id)}">Show on the big map →</a></p>
+        </section>
         <section class="panel today">
           ${place.photos.length ? place.photos.map((ph) => `<figure class="photo"><img src="${esc(ph.src)}" alt="${esc(ph.caption || place.name)}" loading="lazy">${ph.caption ? `<figcaption>${esc(ph.caption)}</figcaption>` : ""}</figure>`).join("") : ""}
           <h2>Back over the range: today</h2>
@@ -1557,6 +1612,7 @@ function route() {
   }
   document.title = (title ? title + " · " : "") + "Back Over the Range";
   $("page").innerHTML = html;
+  setUpMinimap(section === "place" && places[id]?.loaded === true ? places[id] : null);
 
   // Jump to a section (#/about/contact, #/place/x/get-there) or to the top.
   const target = section === "place" ? sub : id;
