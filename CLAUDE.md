@@ -37,7 +37,8 @@ python3 scripts/build.py
 
 ## Pull requests
 
-- **Keep PRs under about 400 lines of code.** Split bigger work. Lili's data-entry PRs don't count.
+- **Keep PRs under about 400 lines of code.** Split bigger work. Lili's data-entry PRs don't count,
+  and neither do mechanical cleanups such as renames across a whole file.
 - **Screenshots** of desktop and phone for every PR that changes how the site looks (before and
   after where it helps).
 - **Review loop.** After opening a PR, get a Codex review. Fix its findings, then comment

@@ -25,50 +25,52 @@ const STATUS_LABELS = {
 // ---- Small helpers ---------------------------------------------------------
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) =>
-  String(s ?? "").replace(
+const esc = (value) =>
+  String(value ?? "").replace(
     /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char],
   );
-const label = (s) =>
-  String(s)
+const label = (value) =>
+  String(value)
     .replace(/-/g, " ")
-    .replace(/^\w/, (c) => c.toUpperCase());
+    .replace(/^\w/, (char) => char.toUpperCase());
 // "p. 53", "pp. 53–54", "p. xii"; a word like "frontispiece" or "facing p. 40" is shown as written.
-const pageRef = (p) => {
-  if (!p) {
+const pageRef = (page) => {
+  if (!page) {
     return "";
   }
-  const s = String(p);
-  if (!/^(\d|[ivxlcdm]+\b)/i.test(s)) {
-    return s;
+  const text = String(page);
+  if (!/^(\d|[ivxlcdm]+\b)/i.test(text)) {
+    return text;
   }
-  return (/[-–,]/.test(s) ? "pp. " : "p. ") + s.replace("-", "–");
+  return (/[-–,]/.test(text) ? "pp. " : "p. ") + text.replace("-", "–");
 };
 const surname = (author) => String(author).trim().split(/\s+/).pop();
-const firstNum = (p) => parseInt(String(p), 10) || 0;
-const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const firstNum = (page) => parseInt(String(page), 10) || 0;
+const plural = (count, one, many = one + "s") => `${count} ${count === 1 ? one : many}`;
 const fmtDate = (iso) => {
-  const d = new Date(iso + "T12:00:00");
-  return isNaN(d) ? iso : d.toLocaleDateString("en-US");
+  const date = new Date(iso + "T12:00:00");
+  return isNaN(date) ? iso : date.toLocaleDateString("en-US");
 };
 // "yes" -> "", 2018 -> "2018", 2018-07 -> "July 2018", 2018-07-10 -> "July 10, 2018".
-const fmtVisited = (v) => {
-  const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(v || ""));
-  if (!m) {
+const fmtVisited = (visited) => {
+  const match = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(visited || ""));
+  if (!match) {
     return "";
   }
-  if (!m[2]) {
-    return m[1];
+  if (!match[2]) {
+    return match[1];
   }
-  const d = new Date(+m[1], +m[2] - 1, +(m[3] || 15));
-  return d.toLocaleDateString(
+  const date = new Date(+match[1], +match[2] - 1, +(match[3] || 15));
+  return date.toLocaleDateString(
     "en-US",
-    m[3] ? { month: "long", day: "numeric", year: "numeric" } : { month: "long", year: "numeric" },
+    match[3]
+      ? { month: "long", day: "numeric", year: "numeric" }
+      : { month: "long", year: "numeric" },
   );
 };
-const coordText = (p) =>
-  `${Math.abs(p.lat).toFixed(2)}° ${p.lat >= 0 ? "N" : "S"}, ${Math.abs(p.lon).toFixed(2)}° ${p.lon >= 0 ? "E" : "W"}`;
+const coordText = (place) =>
+  `${Math.abs(place.lat).toFixed(2)}° ${place.lat >= 0 ? "N" : "S"}, ${Math.abs(place.lon).toFixed(2)}° ${place.lon >= 0 ? "E" : "W"}`;
 
 let DATA,
   guides = {},
@@ -76,10 +78,12 @@ let DATA,
   collections = {};
 
 function kindsInUse() {
-  return [...new Set(DATA.guides.map((g) => g.kind))].sort((a, b) => a.localeCompare(b));
+  return [...new Set(DATA.guides.map((guide) => guide.kind))].sort((first, second) =>
+    first.localeCompare(second),
+  );
 }
-function guideColor(g) {
-  return g.color || FALLBACK_COLORS[DATA.guides.indexOf(g) % FALLBACK_COLORS.length];
+function guideColor(guide) {
+  return guide.color || FALLBACK_COLORS[DATA.guides.indexOf(guide) % FALLBACK_COLORS.length];
 }
 // Sub-places: a place can name another as its 'parent' (Golden Gate Park in San Francisco).
 let onMap = new Set(); // markers currently on the map
@@ -87,44 +91,49 @@ let kidsByParent; // built once: looking through every place for each place gets
 function childrenOf(id) {
   if (!kidsByParent) {
     kidsByParent = {};
-    for (const q of DATA.places) {
-      if (q.parent) {
-        (kidsByParent[q.parent] ||= []).push(q);
+    for (const place of DATA.places) {
+      if (place.parent) {
+        (kidsByParent[place.parent] ||= []).push(place);
       }
     }
     for (const list of Object.values(kidsByParent)) {
-      list.sort((a, b) => a.name.localeCompare(b.name));
+      list.sort((first, second) => first.name.localeCompare(second.name));
     }
   }
   return kidsByParent[id] || [];
 }
-function ancestors(p) {
+function ancestors(place) {
   const out = [];
-  for (let q = places[p.parent]; q && out.length < 50; q = places[q.parent]) {
-    out.unshift(q);
+  for (
+    let ancestor = places[place.parent];
+    ancestor && out.length < 50;
+    ancestor = places[ancestor.parent]
+  ) {
+    out.unshift(ancestor);
   }
   return out;
 }
-const inParent = (p) => (p.parent && places[p.parent] ? `In ${places[p.parent].name}` : "");
-function placeGuides(p) {
-  return [...new Set(p.entries.map((e) => e.guide))];
+const inParent = (place) =>
+  place.parent && places[place.parent] ? `In ${places[place.parent].name}` : "";
+function placeGuides(place) {
+  return [...new Set(place.entries.map((entry) => entry.guide))];
 }
-function placeColor(p) {
-  const gs = placeGuides(p);
-  if (!gs.length) {
+function placeColor(place) {
+  const guideIds = placeGuides(place);
+  if (!guideIds.length) {
     return NO_ENTRY_COLOR;
   }
-  return gs.length > 1 ? MULTI_COLOR : guideColor(guides[gs[0]]);
+  return guideIds.length > 1 ? MULTI_COLOR : guideColor(guides[guideIds[0]]);
 }
 let illusByPlace;
 function illustrationsFor(placeId) {
   if (!illusByPlace) {
     illusByPlace = {};
-    for (const c of DATA.illustrations) {
-      for (const it of c.items) {
+    for (const collection of DATA.illustrations) {
+      for (const item of collection.items) {
         // An item tagged into other collections is listed there too; count it once, from its home file.
-        if (it.place && (it.home || c.id) === c.id) {
-          (illusByPlace[it.place] ||= []).push({ ...it, collection: c });
+        if (item.place && (item.home || collection.id) === collection.id) {
+          (illusByPlace[item.place] ||= []).push({ ...item, collection: collection });
         }
       }
     }
@@ -132,58 +141,58 @@ function illustrationsFor(placeId) {
   return illusByPlace[placeId] || [];
 }
 // A place's entries, one group per guide (oldest guide first, then by page).
-function byGuide(p) {
+function byGuide(place) {
   const groups = new Map();
-  for (const e of p.entries) {
-    if (!groups.has(e.guide)) {
-      groups.set(e.guide, []);
+  for (const entry of place.entries) {
+    if (!groups.has(entry.guide)) {
+      groups.set(entry.guide, []);
     }
-    groups.get(e.guide).push(e);
+    groups.get(entry.guide).push(entry);
   }
-  return [...groups].map(([gid, es]) => ({ g: guides[gid], es }));
+  return [...groups].map(([gid, entries]) => ({ guide: guides[gid], entries }));
 }
 // "p. 11", or "pp. 11, 17–22" for several entries in one guide.
-function pagesText(es) {
-  const ps = es.map((e) => e.page).filter(Boolean);
-  if (!ps.length) {
+function pagesText(entries) {
+  const pages = entries.map((entry) => entry.page).filter(Boolean);
+  if (!pages.length) {
     return "";
   }
-  if (ps.length === 1) {
-    return pageRef(ps[0]);
+  if (pages.length === 1) {
+    return pageRef(pages[0]);
   }
-  return "pp. " + ps.map((x) => String(x).replace("-", "–")).join(", ");
+  return "pp. " + pages.map((page) => String(page).replace("-", "–")).join(", ");
 }
 // "Wood, 1889 · pp. 11, 17–22 · Ingersoll, 1885 · p. 4" for lists.
-function citeAll(p, sep = " <span class=sep>·</span> ") {
-  return byGuide(p)
-    .map(({ g, es }) => {
-      const pages = pagesText(es);
-      return `${esc(surname(g.author))}, ${esc(g.year)}${pages ? " <span class=sep>·</span> " + esc(pages) : ""}`;
+function citeAll(place, sep = " <span class=sep>·</span> ") {
+  return byGuide(place)
+    .map(({ guide, entries }) => {
+      const pages = pagesText(entries);
+      return `${esc(surname(guide.author))}, ${esc(guide.year)}${pages ? " <span class=sep>·</span> " + esc(pages) : ""}`;
     })
     .join(sep);
 }
-function snippet(e, max = 110) {
-  if (e.summary) {
-    return e.summary;
+function snippet(entry, max = 110) {
+  if (entry.summary) {
+    return entry.summary;
   }
-  if (!e.has_text && e.illustration) {
-    return `Illustration: ${e.illustration}`;
+  if (!entry.has_text && entry.illustration) {
+    return `Illustration: ${entry.illustration}`;
   }
-  if (!e.has_text && e.facts?.length) {
-    return e.facts.join(" ");
+  if (!entry.has_text && entry.facts?.length) {
+    return entry.facts.join(" ");
   }
-  if (e.mention) {
+  if (entry.mention) {
     return "Mentioned by name";
   }
-  const t = e.snippet || ""; // the build keeps the first 200 characters of plain text
-  return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, "") + "…" : t;
+  const text = entry.snippet || ""; // the build keeps the first 200 characters of plain text
+  return text.length > max ? text.slice(0, max).replace(/\s+\S*$/, "") + "…" : text;
 }
-function statusBadge(p) {
-  return `<span class="status status-${esc(p.status)}">${esc(STATUS_LABELS[p.status] || label(p.status))}</span>`;
+function statusBadge(place) {
+  return `<span class="status status-${esc(place.status)}">${esc(STATUS_LABELS[place.status] || label(place.status))}</span>`;
 }
-function visitedBadge(p) {
-  return p.visited
-    ? `<span class="visited">Visited${fmtVisited(p.visited) ? " " + esc(fmtVisited(p.visited)) : ""}</span>`
+function visitedBadge(place) {
+  return place.visited
+    ? `<span class="visited">Visited${fmtVisited(place.visited) ? " " + esc(fmtVisited(place.visited)) : ""}</span>`
     : `<span class="not-visited">Not visited yet</span>`;
 }
 function dot(color) {
@@ -221,10 +230,10 @@ function credits(word, names = []) {
   if (!names.length) {
     return "";
   }
-  const linked = names.map((n) =>
-    n.collection && collections[n.collection]
-      ? `<a href="#/illustrations/${esc(n.collection)}">${esc(n.name)}</a>`
-      : esc(n.name),
+  const linked = names.map((credit) =>
+    credit.collection && collections[credit.collection]
+      ? `<a href="#/illustrations/${esc(credit.collection)}">${esc(credit.name)}</a>`
+      : esc(credit.name),
   );
   const list =
     linked.length < 3
@@ -234,24 +243,24 @@ function credits(word, names = []) {
 }
 // A picture with its caption. The inline picture is the small copy the build makes (it.thumb);
 // clicking it opens the full-size one in the large view.
-function figure(it, cls = "") {
-  const g = guides[it.guide];
+function figure(item, cls = "") {
+  const guide = guides[item.guide];
   // The book on one line, then page, material and signatures, so a dot never starts a line.
-  const rest = [esc(pageRef(it.page)), esc(it.material), credits("signed", it.signed)].filter(
+  const rest = [esc(pageRef(item.page)), esc(item.material), credits("signed", item.signed)].filter(
     Boolean,
   );
   const bits = [
-    g ? `<i>${esc(g.short_title)}</i>` : "",
+    guide ? `<i>${esc(guide.short_title)}</i>` : "",
     rest.join(" <span class=sep>·</span> "),
   ].filter(Boolean);
   // Name the place it shows, unless this is that place's own page.
   const where =
-    it.place && places[it.place] && it.place !== currentPlace
-      ? `<br><a href="#/place/${esc(it.place)}">${esc(places[it.place].name)}</a>`
+    item.place && places[item.place] && item.place !== currentPlace
+      ? `<br><a href="#/place/${esc(item.place)}">${esc(places[item.place].name)}</a>`
       : "";
   return `<figure class="illus ${cls}">
-    ${it.src ? zoomable(it) : `<div class="img-missing">Image coming soon</div>`}
-    <figcaption><strong>${esc(it.title)}</strong>${bits.map((b) => "<br>" + b).join("")}${where}</figcaption>
+    ${item.src ? zoomable(item) : `<div class="img-missing">Image coming soon</div>`}
+    <figcaption><strong>${esc(item.title)}</strong>${bits.map((line) => "<br>" + line).join("")}${where}</figcaption>
   </figure>`;
 }
 
@@ -263,20 +272,20 @@ let zoomList = []; // the pictures on the page now showing, in order
 let currentPlace = ""; // the place whose page is showing, if any
 // The picture as a button that opens the large view. 'it' needs src and title; guide, page,
 // material, signatures, stamps and place are shown when there.
-function zoomable(it) {
-  let i = zoomList.findIndex((z) => z.src === it.src);
-  if (i < 0) {
-    const base = it.src
+function zoomable(item) {
+  let index = zoomList.findIndex((shown) => shown.src === item.src);
+  if (index < 0) {
+    const base = item.src
       .split("/")
       .pop()
       .replace(/\.[^.]+$/, "");
     let key = base;
-    for (let n = 2; zoomList.some((z) => z.key === key); n++) {
-      key = `${base}-${n}`;
+    for (let number = 2; zoomList.some((shown) => shown.key === key); number++) {
+      key = `${base}-${number}`;
     }
-    i = zoomList.push({ ...it, key }) - 1;
+    index = zoomList.push({ ...item, key }) - 1;
   }
-  return `<button type="button" class="zoom" data-zoom="${i}" aria-label="${esc(it.title)}: see it larger"><img src="${esc(it.thumb || it.src)}" alt="${esc(it.title)}" loading="lazy"></button>`;
+  return `<button type="button" class="zoom" data-zoom="${index}" aria-label="${esc(item.title)}: see it larger"><img src="${esc(item.thumb || item.src)}" alt="${esc(item.title)}" loading="lazy"></button>`;
 }
 
 let zoomAt = -1,
@@ -293,46 +302,46 @@ function hashWith(key) {
   } else {
     params.delete("view");
   }
-  const q = params.toString();
-  return "#" + (path || "/") + (q ? "?" + q : "");
+  const queryString = params.toString();
+  return "#" + (path || "/") + (queryString ? "?" + queryString : "");
 }
 
-function fillZoom(i) {
-  const it = zoomList[i];
-  const g = guides[it.guide];
-  const pl = it.place && places[it.place];
-  zoomAt = i;
+function fillZoom(index) {
+  const item = zoomList[index];
+  const guide = guides[item.guide];
+  const place = item.place && places[item.place];
+  zoomAt = index;
   const img = $("lb-img");
   img.classList.add("loading");
   img.onload = img.onerror = () => img.classList.remove("loading");
-  img.alt = it.title;
-  img.src = it.src;
-  $("lb-title").textContent = it.title;
+  img.alt = item.title;
+  img.src = item.src;
+  $("lb-title").textContent = item.title;
   const rest = [
-    esc(pageRef(it.page)),
-    esc(it.material),
-    credits("signed", it.signed),
-    credits("stamped", it.stamped),
+    esc(pageRef(item.page)),
+    esc(item.material),
+    credits("signed", item.signed),
+    credits("stamped", item.stamped),
   ].filter(Boolean);
   $("lb-meta").innerHTML = [
-    g
-      ? `${esc(g.author)}, <a href="#/guide/${esc(g.id)}"><i>${esc(g.short_title)}</i></a> (${esc(g.year)})`
+    guide
+      ? `${esc(guide.author)}, <a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a> (${esc(guide.year)})`
       : "",
     rest.join(" <span class=sep>·</span> "),
   ]
     .filter(Boolean)
     .join("<br>");
-  $("lb-actions").innerHTML = pl
-    ? `${it.place !== currentPlace ? `<a class="btn" href="#/place/${esc(it.place)}">See this place: ${esc(pl.name)}</a>` : ""}
-       <a class="btn" href="#/?place=${esc(it.place)}">Show on map</a>`
+  $("lb-actions").innerHTML = place
+    ? `${item.place !== currentPlace ? `<a class="btn" href="#/place/${esc(item.place)}">See this place: ${esc(place.name)}</a>` : ""}
+       <a class="btn" href="#/?place=${esc(item.place)}">Show on map</a>`
     : "";
   const several = zoomList.length > 1;
-  $("lb-count").textContent = several ? `${i + 1} of ${zoomList.length}` : "";
+  $("lb-count").textContent = several ? `${index + 1} of ${zoomList.length}` : "";
   $("lb-prev").hidden = $("lb-next").hidden = !several;
   // Fetch the neighbours now so stepping to them is instant.
-  for (const d of [-1, 1]) {
+  for (const step of [-1, 1]) {
     if (several) {
-      new Image().src = zoomList[(i + d + zoomList.length) % zoomList.length].src;
+      new Image().src = zoomList[(index + step + zoomList.length) % zoomList.length].src;
     }
   }
 }
@@ -340,15 +349,15 @@ function fillZoom(i) {
 // Open the large view at the picture named 'key', or close it when there's none.
 function showZoom(key) {
   const dlg = zoomDlg();
-  const i = key ? zoomList.findIndex((z) => z.key === key) : -1;
-  if (i < 0) {
+  const index = key ? zoomList.findIndex((shown) => shown.key === key) : -1;
+  if (index < 0) {
     zoomPushed = false;
     if (dlg.open) {
       dlg.close();
     }
     return;
   }
-  fillZoom(i);
+  fillZoom(index);
   if (!dlg.open) {
     zoomBackTo = document.activeElement;
     document.body.classList.add("lb-open");
@@ -357,10 +366,10 @@ function showZoom(key) {
   }
 }
 
-function openZoom(i) {
-  history.pushState(null, "", hashWith(zoomList[i].key));
+function openZoom(index) {
+  history.pushState(null, "", hashWith(zoomList[index].key));
   zoomPushed = true;
-  showZoom(zoomList[i].key);
+  showZoom(zoomList[index].key);
 }
 
 function closeZoom() {
@@ -372,13 +381,13 @@ function closeZoom() {
   showZoom("");
 }
 
-function stepZoom(d) {
+function stepZoom(step) {
   if (zoomList.length < 2) {
     return;
   }
-  const i = (zoomAt + d + zoomList.length) % zoomList.length;
-  history.replaceState(null, "", hashWith(zoomList[i].key));
-  fillZoom(i);
+  const index = (zoomAt + step + zoomList.length) % zoomList.length;
+  history.replaceState(null, "", hashWith(zoomList[index].key));
+  fillZoom(index);
 }
 
 function setUpZoom() {
@@ -448,12 +457,12 @@ function setUpZoom() {
     { passive: true },
   );
   dlg.addEventListener("touchend", (ev) => {
-    const t = ev.changedTouches[0];
-    if (!touch || !t) {
+    const endTouch = ev.changedTouches[0];
+    if (!touch || !endTouch) {
       return;
     }
-    const dx = t.clientX - touch.clientX,
-      dy = t.clientY - touch.clientY;
+    const dx = endTouch.clientX - touch.clientX,
+      dy = endTouch.clientY - touch.clientY;
     touch = null;
     if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
       stepZoom(dx < 0 ? 1 : -1);
@@ -476,47 +485,51 @@ const underConstruction = (what = "") =>
 // A place gets a NEW! badge when one of its passages was added in the last 30 days.
 // A new place file on its own, or a name-only mention, doesn't count.
 const NEW_DAYS = 30;
-const hasPassage = (e) => e.has_text || !!e.illustration || e.facts.length > 0;
-const isNew = (p) =>
-  p.entries.some(
-    (e) =>
-      hasPassage(e) &&
-      e.added &&
-      (Date.now() - new Date(e.added + "T12:00:00")) / 864e5 <= NEW_DAYS,
+const hasPassage = (entry) => entry.has_text || !!entry.illustration || entry.facts.length > 0;
+const isNew = (place) =>
+  place.entries.some(
+    (entry) =>
+      hasPassage(entry) &&
+      entry.added &&
+      (Date.now() - new Date(entry.added + "T12:00:00")) / 864e5 <= NEW_DAYS,
   );
 
 // A guide with no entries yet is shown as coming soon.
-const guideStarted = (gid) => DATA.places.some((p) => p.entries.some((e) => e.guide === gid));
+const guideStarted = (gid) =>
+  DATA.places.some((place) => place.entries.some((entry) => entry.guide === gid));
 // How far a guide has been entered: "pp. 9–29", "Complete" or "Not started yet".
-function coverage(g) {
-  if (g.complete) {
+function coverage(guide) {
+  if (guide.complete) {
     return "Complete";
   }
-  const nums = DATA.places.flatMap((p) =>
-    p.entries
-      .filter((e) => e.guide === g.id)
-      .flatMap((e) => (String(e.page).match(/\d+/g) || []).map(Number)),
+  const nums = DATA.places.flatMap((place) =>
+    place.entries
+      .filter((entry) => entry.guide === guide.id)
+      .flatMap((entry) => (String(entry.page).match(/\d+/g) || []).map(Number)),
   );
   if (!nums.length) {
-    return guideStarted(g.id) ? "Started" : "Not started yet";
+    return guideStarted(guide.id) ? "Started" : "Not started yet";
   }
-  const lo = Math.min(...nums),
-    hi = Math.max(...nums);
-  return lo === hi ? `p. ${lo}` : `pp. ${lo}–${hi}`;
+  const lowest = Math.min(...nums),
+    highest = Math.max(...nums);
+  return lowest === highest ? `p. ${lowest}` : `pp. ${lowest}–${highest}`;
 }
 // A link to the scan, opened at the passage's page when the page is a plain number.
-function scanLink(g, page) {
-  if (!g.scan_url) {
+function scanLink(guide, page) {
+  if (!guide.scan_url) {
     return "";
   }
-  const n = /^\s*\d+/.test(String(page)) ? firstNum(page) : 0;
-  const ia = /archive\.org\/details\//.test(g.scan_url);
-  const url = n && ia ? `${g.scan_url.replace(/\/?$/, "/")}page/${n}/` : g.scan_url;
-  const text = n && ia ? `Page ${n} scan ↗` : "Open book scan ↗";
+  const pageNumber = /^\s*\d+/.test(String(page)) ? firstNum(page) : 0;
+  const isArchive = /archive\.org\/details\//.test(guide.scan_url);
+  const url =
+    pageNumber && isArchive
+      ? `${guide.scan_url.replace(/\/?$/, "/")}page/${pageNumber}/`
+      : guide.scan_url;
+  const text = pageNumber && isArchive ? `Page ${pageNumber} scan ↗` : "Open book scan ↗";
   return `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
 }
-const newBadge = (p) =>
-  isNew(p) ? ' <img class="new" src="images/new.gif" alt="New" width="31" height="12">' : "";
+const newBadge = (place) =>
+  isNew(place) ? ' <img class="new" src="images/new.gif" alt="New" width="31" height="12">' : "";
 
 // ---- The map ----------------------------------------------------------------
 
@@ -611,9 +624,9 @@ function renderKey() {
 // ---- Map filters --------------------------------------------------------------
 
 function fillSelect(id, pairs) {
-  const sel = $(id);
+  const select = $(id);
   for (const [value, text] of pairs) {
-    sel.add(new Option(text, value));
+    select.add(new Option(text, value));
   }
 }
 
@@ -652,27 +665,30 @@ function clearCategoryButtons() {
 function setUpFilters() {
   setUpCategoryButtons();
   // Books and kinds with nothing entered yet are listed, greyed out, as coming soon.
-  const kindStarted = (k) => DATA.guides.some((g) => g.kind === k && guideStarted(g.id));
+  const kindStarted = (kind) =>
+    DATA.guides.some((guide) => guide.kind === kind && guideStarted(guide.id));
   fillSelect(
     "f-kind",
-    kindsInUse().map((k) => [k, kindStarted(k) ? k : `${k} (coming soon)`]),
+    kindsInUse().map((kind) => [kind, kindStarted(kind) ? kind : `${kind} (coming soon)`]),
   );
   fillSelect(
     "f-guide",
-    DATA.guides.map((g) => [
-      g.id,
-      `${g.short_title} (${g.year})${guideStarted(g.id) ? "" : " (coming soon)"}`,
+    DATA.guides.map((guide) => [
+      guide.id,
+      `${guide.short_title} (${guide.year})${guideStarted(guide.id) ? "" : " (coming soon)"}`,
     ]),
   );
-  for (const sel of [$("f-kind"), $("f-guide")]) {
-    for (const o of sel.options) {
-      if (o.text.endsWith("(coming soon)")) {
-        o.disabled = true;
+  for (const select of [$("f-kind"), $("f-guide")]) {
+    for (const option of select.options) {
+      if (option.text.endsWith("(coming soon)")) {
+        option.disabled = true;
       }
     }
   }
   // Search hints: three real places with a passage, picked at random each visit.
-  const towns = DATA.places.filter((p) => p.category === "town" && p.entries.some(hasPassage));
+  const towns = DATA.places.filter(
+    (place) => place.category === "town" && place.entries.some(hasPassage),
+  );
   const hints = [];
   while (towns.length && hints.length < 3) {
     hints.push(towns.splice(Math.floor(Math.random() * towns.length), 1)[0].name);
@@ -683,14 +699,14 @@ function setUpFilters() {
   fillSelect("f-status", Object.entries(STATUS_LABELS));
   fillSelect(
     "f-tag",
-    [...new Set(DATA.places.flatMap((p) => p.tags))].sort().map((t) => [t, label(t)]),
+    [...new Set(DATA.places.flatMap((place) => place.tags))].sort().map((tag) => [tag, label(tag)]),
   );
   const decades = [
-    ...new Set(DATA.guides.map((g) => Math.floor(+g.year / 10) * 10).filter(Boolean)),
+    ...new Set(DATA.guides.map((guide) => Math.floor(+guide.year / 10) * 10).filter(Boolean)),
   ].sort();
   fillSelect(
     "f-era",
-    decades.map((d) => [String(d), `${d}s`]),
+    decades.map((decade) => [String(decade), `${decade}s`]),
   );
   // Typing waits for a short pause before redrawing, so long lists don't lag behind the keys.
   let typing;
@@ -719,9 +735,9 @@ function setUpFilters() {
     applyFilters();
   });
   $("list").addEventListener("click", (ev) => {
-    const b = ev.target.closest("button[data-id]");
-    if (b) {
-      showOnMap(b.dataset.id);
+    const button = ev.target.closest("button[data-id]");
+    if (button) {
+      showOnMap(button.dataset.id);
     }
   });
 }
@@ -781,18 +797,20 @@ function matches(place) {
 }
 
 function applyFilters() {
-  const shown = DATA.places.filter(matches).sort((a, b) => a.name.localeCompare(b.name));
+  const shown = DATA.places
+    .filter(matches)
+    .sort((first, second) => first.name.localeCompare(second.name));
   if (cluster) {
     // Only touch the markers that change, and in bulk: redrawing thousands one by one is slow.
-    const want = new Set(shown.map((p) => markers[p.id]));
-    const drop = [...onMap].filter((m) => !want.has(m));
-    const add = [...want].filter((m) => !onMap.has(m));
+    const want = new Set(shown.map((place) => markers[place.id]));
+    const drop = [...onMap].filter((marker) => !want.has(marker));
+    const add = [...want].filter((marker) => !onMap.has(marker));
     if (cluster.removeLayers) {
       cluster.removeLayers(drop);
       cluster.addLayers(add);
     } else {
-      drop.forEach((m) => cluster.removeLayer(m));
-      add.forEach((m) => cluster.addLayer(m));
+      drop.forEach((marker) => cluster.removeLayer(marker));
+      add.forEach((marker) => cluster.addLayer(marker));
     }
     onMap = want;
   }
@@ -803,9 +821,11 @@ function applyFilters() {
   $("more-count").textContent = hiddenOn ? `(${hiddenOn} on)` : "";
   const nGuides = new Set(shown.flatMap(placeGuides)).size;
   // "42 places with passages · 16 mentioned by name · 1 book"
-  const withPassage = shown.filter((p) => p.entries.some(hasPassage)).length;
-  const named = shown.filter((p) => p.entries.length && !p.entries.some(hasPassage)).length;
-  const none = shown.filter((p) => !p.entries.length).length;
+  const withPassage = shown.filter((place) => place.entries.some(hasPassage)).length;
+  const named = shown.filter(
+    (place) => place.entries.length && !place.entries.some(hasPassage),
+  ).length;
+  const none = shown.filter((place) => !place.entries.length).length;
   $("count").innerHTML = [
     named || none ? `${withPassage} with passages` : plural(withPassage, "place"),
     named ? `${named} mentioned by name` : "",
@@ -827,8 +847,8 @@ function applyFilters() {
 }
 
 function showOnMap(id) {
-  const m = markers[id];
-  if (!m || !map) {
+  const marker = markers[id];
+  if (!marker || !map) {
     return;
   }
   if (location.hash.replace(/\?.*/, "") !== "#/") {
@@ -836,11 +856,11 @@ function showOnMap(id) {
     return;
   }
   const open = () => {
-    map.setView(m.getLatLng(), Math.max(map.getZoom(), 8));
-    m.openPopup();
+    map.setView(marker.getLatLng(), Math.max(map.getZoom(), 8));
+    marker.openPopup();
   };
-  if (cluster.zoomToShowLayer && cluster.hasLayer(m)) {
-    cluster.zoomToShowLayer(m, open);
+  if (cluster.zoomToShowLayer && cluster.hasLayer(marker)) {
+    cluster.zoomToShowLayer(marker, open);
   } else {
     open();
   }
@@ -866,17 +886,19 @@ function showMap(params) {
     applyFilters();
   }
   if (!mapFitted) {
-    const pts = DATA.places.map((p) => [p.lat, p.lon]);
-    if (pts.length === 1) {
-      map.setView(pts[0], 8);
-    } else if (pts.length) {
-      map.fitBounds(L.latLngBounds(pts).pad(0.2));
+    const points = DATA.places.map((place) => [place.lat, place.lon]);
+    if (points.length === 1) {
+      map.setView(points[0], 8);
+    } else if (points.length) {
+      map.fitBounds(L.latLngBounds(points).pad(0.2));
     }
     mapFitted = true;
   }
   const visible = DATA.places.filter(matches);
   if (params.get("guide") && visible.length) {
-    map.fitBounds(L.latLngBounds(visible.map((p) => [p.lat, p.lon])).pad(0.2), { maxZoom: 9 });
+    map.fitBounds(L.latLngBounds(visible.map((place) => [place.lat, place.lon])).pad(0.2), {
+      maxZoom: 9,
+    });
   }
   const want = params.get("place");
   if (want && places[want]) {
@@ -899,7 +921,7 @@ function readMore(items) {
   if (!items || !items.length) {
     return "";
   }
-  return `<section class="panel read-more"><h2>Read more</h2><ul>${items.map((h) => `<li>${h}</li>`).join("")}</ul></section>`;
+  return `<section class="panel read-more"><h2>Read more</h2><ul>${items.map((itemHtml) => `<li>${itemHtml}</li>`).join("")}</ul></section>`;
 }
 
 function crumbs(...parts) {
@@ -909,145 +931,155 @@ function crumbs(...parts) {
 // Adds a place's passages and today's notes (from places/<id>.json) to the map data.
 function loadPlaceDetails(id) {
   return fetch(`places/${encodeURIComponent(id)}.json?v=${DATA.version || ""}`)
-    .then((r) => {
-      if (!r.ok) {
-        throw new Error(`places/${id}.json: ${r.status}`);
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`places/${id}.json: ${response.status}`);
       }
-      return r.json();
+      return response.json();
     })
-    .then((d) => {
+    .then((details) => {
       // The site was updated since this page loaded: the entries may no longer line up.
-      if (d.version !== DATA.version) {
+      if (details.version !== DATA.version) {
         throw new Error("stale");
       }
-      const p = places[id];
-      p.notes_html = d.notes_html;
-      p.entries.forEach((e, i) => Object.assign(e, d.entries[i]));
-      p.loaded = true;
+      const place = places[id];
+      place.notes_html = details.notes_html;
+      place.entries.forEach((entry, i) => Object.assign(entry, details.entries[i]));
+      place.loaded = true;
     });
 }
 
 function placePage(id) {
-  const p = places[id];
-  if (!p) {
+  const place = places[id];
+  if (!place) {
     return notFound("No place with that name yet.");
   }
-  const others = new Set([...p.former_names, ...p.entries.map((e) => e.name_in_guide)]);
-  others.delete(p.name);
-  const illus = illustrationsFor(id).filter((it) => it.src); // only ones with a picture
-  const first = p.entries[0];
-  const groups = byGuide(p);
+  const others = new Set([
+    ...place.former_names,
+    ...place.entries.map((entry) => entry.name_in_guide),
+  ]);
+  others.delete(place.name);
+  const illus = illustrationsFor(id).filter((item) => item.src); // only ones with a picture
+  const first = place.entries[0];
+  const groups = byGuide(place);
   const kids = childrenOf(id);
 
   // One passage: its label (when a guide has several), fact box, picture, quote and source.
-  const entryBlock = (e, several) => {
-    const g = guides[e.guide];
-    const pages = pageRef(e.page);
-    const facts = e.facts.length
-      ? `<div class="facts-box"><p class="facts-head">From the ${esc(g.year)} guide</p>${e.facts.map((f) => `<p>${esc(f)}</p>`).join("")}</div>`
+  const entryBlock = (entry, several) => {
+    const guide = guides[entry.guide];
+    const pages = pageRef(entry.page);
+    const facts = entry.facts.length
+      ? `<div class="facts-box"><p class="facts-head">From the ${esc(guide.year)} guide</p>${entry.facts.map((fact) => `<p>${esc(fact)}</p>`).join("")}</div>`
       : "";
-    const pic = !e.illustration
+    const pic = !entry.illustration
       ? ""
-      : e.image
-        ? `<figure class="entry-illus">${zoomable({ src: e.image, title: e.illustration, guide: e.guide, page: e.page, place: p.id })}<figcaption>${esc(e.illustration)}</figcaption></figure>`
-        : `<p class="entry-illus-note">Shown in an illustration: “${esc(e.illustration)}”</p>`;
+      : entry.image
+        ? `<figure class="entry-illus">${zoomable({ src: entry.image, title: entry.illustration, guide: entry.guide, page: entry.page, place: place.id })}<figcaption>${esc(entry.illustration)}</figcaption></figure>`
+        : `<p class="entry-illus-note">Shown in an illustration: “${esc(entry.illustration)}”</p>`;
     const more = `Read the full passage${pages ? ` (${pages})` : ""} ▾`;
-    const quote = e.mention
-      ? `<p class="mention">Mentioned by name only${e.summary ? `: ${esc(e.summary)}` : "."}</p>`
-      : !e.quote_html
-        ? e.has_text
+    const quote = entry.mention
+      ? `<p class="mention">Mentioned by name only${entry.summary ? `: ${esc(entry.summary)}` : "."}</p>`
+      : !entry.quote_html
+        ? entry.has_text
           ? `<p class="meta">This passage didn’t load. Try reloading the page.</p>`
           : ""
-        : e.excerpt_html
-          ? `<blockquote class="quote"><div class="excerpt">${e.excerpt_html}</div><div class="full" hidden>${e.quote_html}</div></blockquote>
+        : entry.excerpt_html
+          ? `<blockquote class="quote"><div class="excerpt">${entry.excerpt_html}</div><div class="full" hidden>${entry.quote_html}</div></blockquote>
            <p class="more"><button type="button" class="btn" data-passage data-more="${esc(more)}" aria-expanded="false">${esc(more)}</button></p>`
-          : `<blockquote class="quote">${e.quote_html}</blockquote>`;
+          : `<blockquote class="quote">${entry.quote_html}</blockquote>`;
     return `<div class="entry">
-      ${several ? `<h3 class="entry-label">${[pages, e.section].filter(Boolean).map(esc).join('<span class="sep">·</span>')}</h3>` : ""}
+      ${several ? `<h3 class="entry-label">${[pages, entry.section].filter(Boolean).map(esc).join('<span class="sep">·</span>')}</h3>` : ""}
       ${facts}${pic}${quote}
-      <p class="source">${esc(g.author)}, <a href="#/guide/${esc(g.id)}"><i>${esc(g.short_title)}</i></a> (${esc(g.year)})${e.page ? ", " + esc(pageRef(e.page)) : ""}${e.section ? " <span class=sep>·</span> " + esc(e.section) : ""}${e.name_in_guide !== p.name ? ` <span class=sep>·</span> as “${esc(e.name_in_guide)}”` : ""}${g.scan_url ? ` <span class=sep>·</span> ${scanLink(g, e.page)}` : ""}</p>
+      <p class="source">${esc(guide.author)}, <a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a> (${esc(guide.year)})${entry.page ? ", " + esc(pageRef(entry.page)) : ""}${entry.section ? " <span class=sep>·</span> " + esc(entry.section) : ""}${entry.name_in_guide !== place.name ? ` <span class=sep>·</span> as “${esc(entry.name_in_guide)}”` : ""}${guide.scan_url ? ` <span class=sep>·</span> ${scanLink(guide, entry.page)}` : ""}</p>
     </div>`;
   };
 
   // One section per guide; the first is open.
-  const guideSection = ({ g, es }, i) => {
-    const several = es.length > 1;
-    const meta = [`${surname(g.author)}, ${g.year}`, pagesText(es), several ? "" : es[0].section]
+  const guideSection = ({ guide, entries }, i) => {
+    const several = entries.length > 1;
+    const meta = [
+      `${surname(guide.author)}, ${guide.year}`,
+      pagesText(entries),
+      several ? "" : entries[0].section,
+    ]
       .filter(Boolean)
       .map(esc)
       .join(" <span class=sep>·</span> ");
     return `<details class="panel guide-section"${i === 0 ? " open" : ""}>
-      <summary><span class="gs-title"><i>${esc(g.short_title)}</i></span> <span class="gs-meta">${meta}</span></summary>
-      <div class="gs-body">${es.map((e) => entryBlock(e, several)).join("")}</div>
+      <summary><span class="gs-title"><i>${esc(guide.short_title)}</i></span> <span class="gs-meta">${meta}</span></summary>
+      <div class="gs-body">${entries.map((entry) => entryBlock(entry, several)).join("")}</div>
     </details>`;
   };
 
   // Next and previous place in the same guide, by page.
   let pager = "";
   if (first) {
-    const g = guides[first.guide];
+    const guide = guides[first.guide];
     const inGuide = DATA.places
-      .flatMap((q) =>
-        q.entries
-          .filter((e) => e.guide === g.id)
+      .flatMap((place) =>
+        place.entries
+          .filter((entry) => entry.guide === guide.id)
           .slice(0, 1) // a place with several entries is listed once, at its first page
-          .map((e) => ({ q, page: firstNum(e.page) })),
+          .map((entry) => ({ place, page: firstNum(entry.page) })),
       )
-      .sort((a, b) => a.page - b.page || a.q.name.localeCompare(b.q.name));
-    const i = inGuide.findIndex((x) => x.q.id === id);
-    const prev = inGuide[i - 1],
-      next = inGuide[i + 1];
+      .sort(
+        (first, second) =>
+          first.page - second.page || first.place.name.localeCompare(second.place.name),
+      );
+    const index = inGuide.findIndex((row) => row.place.id === id);
+    const prev = inGuide[index - 1],
+      next = inGuide[index + 1];
     if (prev || next) {
-      pager = `<nav class="pager" aria-label="In ${esc(g.short_title)}">
-        ${prev ? `<a href="#/place/${esc(prev.q.id)}">← ${esc(prev.q.name)}</a>` : "<span></span>"}
-        <span class="meta">In <i>${esc(g.short_title)}</i></span>
-        ${next ? `<a href="#/place/${esc(next.q.id)}">${esc(next.q.name)} →</a>` : "<span></span>"}
+      pager = `<nav class="pager" aria-label="In ${esc(guide.short_title)}">
+        ${prev ? `<a href="#/place/${esc(prev.place.id)}">← ${esc(prev.place.name)}</a>` : "<span></span>"}
+        <span class="meta">In <i>${esc(guide.short_title)}</i></span>
+        ${next ? `<a href="#/place/${esc(next.place.id)}">${esc(next.place.name)} →</a>` : "<span></span>"}
       </nav>`;
     }
   }
 
-  const lat = p.lat.toFixed(4),
-    lon = p.lon.toFixed(4);
-  const q = encodeURIComponent(p.name);
+  const lat = place.lat.toFixed(4),
+    lon = place.lon.toFixed(4);
+  const query = encodeURIComponent(place.name);
   return `
-    ${crumbs(["Map", "#/"], ...(p.regions.length === 1 ? [[p.region, "#/places"]] : []), ...ancestors(p).map((a) => [a.name, "#/place/" + a.id]), [p.name])}
-    <h1>${esc(p.name)}</h1>
-    <p class="meta-line">${[label(p.category), p.region, coordText(p)].filter(Boolean).map(esc).join(" <span class=sep>·</span> ")}
-      <span class=sep>·</span> <a href="#/?place=${esc(p.id)}">Show on map</a> <span class=sep>·</span> <a href="#/place/${esc(p.id)}/get-there">Get there</a>
-      ${p.parent ? `<br>In <a href="#/place/${esc(p.parent)}">${esc(places[p.parent].name)}</a>` : ""}
+    ${crumbs(["Map", "#/"], ...(place.regions.length === 1 ? [[place.region, "#/places"]] : []), ...ancestors(place).map((ancestor) => [ancestor.name, "#/place/" + ancestor.id]), [place.name])}
+    <h1>${esc(place.name)}</h1>
+    <p class="meta-line">${[label(place.category), place.region, coordText(place)].filter(Boolean).map(esc).join(" <span class=sep>·</span> ")}
+      <span class=sep>·</span> <a href="#/?place=${esc(place.id)}">Show on map</a> <span class=sep>·</span> <a href="#/place/${esc(place.id)}/get-there">Get there</a>
+      ${place.parent ? `<br>In <a href="#/place/${esc(place.parent)}">${esc(places[place.parent].name)}</a>` : ""}
       ${others.size ? `<br>Also called: ${esc([...others].join(", "))}` : ""}</p>
 
     <div class="place-grid">
       <div class="place-main">
         ${groups.length > 1 ? `<p class="guide-count">In ${groups.length} guides</p>` : ""}
         ${groups.length ? groups.map(guideSection).join("") : `<section class="panel"><p class="meta">No guide entries yet.</p></section>`}
-        ${illus.length ? `<section class="illus-row">${illus.map((it) => figure(it)).join("")}</section>` : ""}
+        ${illus.length ? `<section class="illus-row">${illus.map((item) => figure(item)).join("")}</section>` : ""}
         ${
           kids.length
-            ? `<section class="panel"><h2>Places in ${esc(p.name)}</h2>
+            ? `<section class="panel"><h2>Places in ${esc(place.name)}</h2>
           <ul class="sub-places">${kids.map((child) => `<li>${placeBadge(child)}<a href="#/place/${esc(child.id)}">${esc(child.name)}</a>${child.entries.length ? ` <span class="meta">${citeAll(child)}</span>` : ""}</li>`).join("")}</ul>
         </section>`
             : ""
         }
-        ${readMore(p.read_more)}
+        ${readMore(place.read_more)}
         ${pager}
       </div>
       <div class="place-side">
         <section class="panel today">
-          ${p.photos.length ? p.photos.map((ph) => `<figure class="photo"><img src="${esc(ph.src)}" alt="${esc(ph.caption || p.name)}" loading="lazy">${ph.caption ? `<figcaption>${esc(ph.caption)}</figcaption>` : ""}</figure>`).join("") : ""}
+          ${place.photos.length ? place.photos.map((ph) => `<figure class="photo"><img src="${esc(ph.src)}" alt="${esc(ph.caption || place.name)}" loading="lazy">${ph.caption ? `<figcaption>${esc(ph.caption)}</figcaption>` : ""}</figure>`).join("") : ""}
           <h2>Back over the range: today</h2>
-          <p class="badges">${statusBadge(p)} ${visitedBadge(p)}</p>
-          ${p.status_summary ? `<p>${esc(p.status_summary)}</p>` : ""}
-          ${p.status_source ? `<p class="meta status-source">Source: ${esc(p.status_source)}</p>` : ""}
-          ${p.notes_html || ""}
-          ${p.tags.length ? `<p class="tags">${p.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(" ")}</p>` : ""}
+          <p class="badges">${statusBadge(place)} ${visitedBadge(place)}</p>
+          ${place.status_summary ? `<p>${esc(place.status_summary)}</p>` : ""}
+          ${place.status_source ? `<p class="meta status-source">Source: ${esc(place.status_source)}</p>` : ""}
+          ${place.notes_html || ""}
+          ${place.tags.length ? `<p class="tags">${place.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join(" ")}</p>` : ""}
         </section>
         <section class="panel" id="get-there">
           <h2>Get there</h2>
-          <p class="meta">${lat}, ${lon}${p.coords_source ? " <span class=sep>·</span> " + esc(p.coords_source) : ""}${p.precision !== "exact" ? ` <span class=sep>·</span> <span class="approx">${esc(p.precision)} location</span>` : ""}</p>
+          <p class="meta">${lat}, ${lon}${place.coords_source ? " <span class=sep>·</span> " + esc(place.coords_source) : ""}${place.precision !== "exact" ? ` <span class=sep>·</span> <span class="approx">${esc(place.precision)} location</span>` : ""}</p>
           <p class="buttons">
             <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" rel="noopener">Google Maps ↗</a>
-            <a class="btn" href="https://maps.apple.com/?ll=${lat},${lon}&q=${q}" target="_blank" rel="noopener">Apple Maps ↗</a>
+            <a class="btn" href="https://maps.apple.com/?ll=${lat},${lon}&q=${query}" target="_blank" rel="noopener">Apple Maps ↗</a>
             <a class="btn" href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}" target="_blank" rel="noopener">OpenStreetMap ↗</a>
             <button type="button" class="btn" data-copy="${lat}, ${lon}">Copy coordinates</button>
           </p>
@@ -1064,11 +1096,11 @@ function addLaterRows() {
   if (!body || !laterRows.length) {
     return;
   }
-  const q = ($("places-search")?.value || "").trim().toLowerCase();
+  const query = ($("places-search")?.value || "").trim().toLowerCase();
   body.insertAdjacentHTML("beforeend", laterRows.splice(0, 400).join(""));
-  if (q) {
+  if (query) {
     for (const tr of body.rows) {
-      tr.hidden = !tr.dataset.names.includes(q);
+      tr.hidden = !tr.dataset.names.includes(query);
     }
   }
   if (laterRows.length) {
@@ -1078,27 +1110,27 @@ function addLaterRows() {
 function placesPage() {
   // A to Z, with each place's sub-places right under it, indented.
   const sorted = [];
-  const add = (q, depth) => {
-    sorted.push({ ...q, depth });
-    for (const k of childrenOf(q.id)) {
+  const add = (place, depth) => {
+    sorted.push({ ...place, depth });
+    for (const kid of childrenOf(place.id)) {
       if (depth < 50) {
-        add(k, depth + 1);
+        add(kid, depth + 1);
       }
     }
   };
-  for (const q of DATA.places
-    .filter((q) => !q.parent || !places[q.parent])
-    .sort((a, b) => a.name.localeCompare(b.name))) {
-    add(q, 0);
+  for (const place of DATA.places
+    .filter((place) => !place.parent || !places[place.parent])
+    .sort((first, second) => first.name.localeCompare(second.name))) {
+    add(place, 0);
   }
   const rows = sorted.map(
     (
-      p,
-    ) => `<tr data-names="${esc([p.name, p.region, ...p.former_names, ...p.entries.map((e) => e.name_in_guide), ...ancestors(p).map((x) => x.name)].join(" ").toLowerCase())}">
-        <td${p.depth ? ` class="sub" style="padding-left:${0.6 + 1.2 * p.depth}em"` : ""}>${p.depth ? '<span class="sub-mark" aria-hidden="true">↳ </span>' : ""}${placeBadge(p)}<a href="#/place/${esc(p.id)}">${esc(p.name)}</a>${newBadge(p)}${p.visited ? ' <span class="visited small">Visited</span>' : ""}</td>
-        <td>${esc(p.region)}</td>
-        <td>${p.entries.length ? citeAll(p, "<br>") : '<span class="meta">None yet</span>'}</td>
-        <td>${statusBadge(p)}</td></tr>`,
+      place,
+    ) => `<tr data-names="${esc([place.name, place.region, ...place.former_names, ...place.entries.map((entry) => entry.name_in_guide), ...ancestors(place).map((ancestor) => ancestor.name)].join(" ").toLowerCase())}">
+        <td${place.depth ? ` class="sub" style="padding-left:${0.6 + 1.2 * place.depth}em"` : ""}>${place.depth ? '<span class="sub-mark" aria-hidden="true">↳ </span>' : ""}${placeBadge(place)}<a href="#/place/${esc(place.id)}">${esc(place.name)}</a>${newBadge(place)}${place.visited ? ' <span class="visited small">Visited</span>' : ""}</td>
+        <td>${esc(place.region)}</td>
+        <td>${place.entries.length ? citeAll(place, "<br>") : '<span class="meta">None yet</span>'}</td>
+        <td>${statusBadge(place)}</td></tr>`,
   );
   // Draw the first rows now and the rest just after, so a long list opens quickly.
   laterRows = rows.slice(FIRST_ROWS);
@@ -1118,23 +1150,23 @@ function placesPage() {
 
 function guidesPage() {
   const byKind = {};
-  for (const g of DATA.guides) {
-    (byKind[g.kind] ||= []).push(g);
+  for (const guide of DATA.guides) {
+    (byKind[guide.kind] ||= []).push(guide);
   }
   return `
     <h1>Guides</h1>
     <p class="lede">The books on the map, by kind. Each guide is in the US public domain and links to a full scan.</p>
     ${kindsInUse()
       .map(
-        (k) => `
+        (kind) => `
       <section class="panel">
-        <h2>${esc(k)}</h2>
-        <ul class="guide-list">${byKind[k]
-          .sort((a, b) => a.year - b.year)
+        <h2>${esc(kind)}</h2>
+        <ul class="guide-list">${byKind[kind]
+          .sort((first, second) => first.year - second.year)
           .map(
-            (g) => `<li>
-          ${dot(guideColor(g))}<a href="#/guide/${esc(g.id)}"><i>${esc(g.short_title)}</i></a>, ${esc(g.author)}, ${esc(g.year)}
-          <span class="meta"> <span class=sep>·</span> ${guideStarted(g.id) ? plural(placesIn(g.id).length, "place") : "Coming soon"}${g.covers ? " <span class=sep>·</span> " + esc(g.covers) : ""}</span></li>`,
+            (guide) => `<li>
+          ${dot(guideColor(guide))}<a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a>, ${esc(guide.author)}, ${esc(guide.year)}
+          <span class="meta"> <span class=sep>·</span> ${guideStarted(guide.id) ? plural(placesIn(guide.id).length, "place") : "Coming soon"}${guide.covers ? " <span class=sep>·</span> " + esc(guide.covers) : ""}</span></li>`,
           )
           .join("")}</ul>
       </section>`,
@@ -1145,69 +1177,75 @@ function guidesPage() {
 // Each place in a guide once, at its first page; 'rest' holds any later entries.
 function placesIn(gid) {
   return DATA.places
-    .map((p) => {
-      const [e, ...rest] = p.entries.filter((x) => x.guide === gid);
-      return e && { p, e, rest };
+    .map((place) => {
+      const [entry, ...rest] = place.entries.filter((candidate) => candidate.guide === gid);
+      return entry && { place, entry, rest };
     })
     .filter(Boolean)
-    .sort((a, b) => firstNum(a.e.page) - firstNum(b.e.page) || a.p.name.localeCompare(b.p.name));
+    .sort(
+      (first, second) =>
+        firstNum(first.entry.page) - firstNum(second.entry.page) ||
+        first.place.name.localeCompare(second.place.name),
+    );
 }
 
 function guidePage(id) {
-  const g = guides[id];
-  if (!g) {
+  const guide = guides[id];
+  if (!guide) {
     return notFound("No guide with that id.");
   }
-  const subtitle = g.title.startsWith(g.short_title)
-    ? g.title.slice(g.short_title.length).replace(/^[:.\s]+/, "")
-    : g.title;
+  const subtitle = guide.title.startsWith(guide.short_title)
+    ? guide.title.slice(guide.short_title.length).replace(/^[:.\s]+/, "")
+    : guide.title;
   const list = placesIn(id);
   const shared = [
     ...new Set(
-      DATA.illustrations.flatMap((c) => c.items.filter((it) => it.guide === id).map(() => c.id)),
+      DATA.illustrations.flatMap((collection) =>
+        collection.items.filter((item) => item.guide === id).map(() => collection.id),
+      ),
     ),
   ].map((cid) => collections[cid]);
   return `
-    ${crumbs(["Guides", "#/guides"], [g.kind, "#/guides"], [g.short_title])}
+    ${crumbs(["Guides", "#/guides"], [guide.kind, "#/guides"], [guide.short_title])}
     <div class="guide-head">
-      ${g.cover ? `<img class="cover" src="${esc(g.cover)}" alt="Cover of ${esc(g.short_title)}">` : `<div class="cover">${dot(guideColor(g))}<span>${esc(g.kind)}</span></div>`}
+      ${guide.cover ? `<img class="cover" src="${esc(guide.cover)}" alt="Cover of ${esc(guide.short_title)}">` : `<div class="cover">${dot(guideColor(guide))}<span>${esc(guide.kind)}</span></div>`}
       <div>
-        <h1><i>${esc(g.short_title)}</i></h1>
+        <h1><i>${esc(guide.short_title)}</i></h1>
         ${subtitle ? `<p class="subtitle">${esc(subtitle)}</p>` : ""}
-        <p class="meta-line">${[g.author, g.publisher, g.year && `${g.year} edition`, g.first_published && g.first_published !== g.year ? `first published ${g.first_published}` : ""].filter(Boolean).map(esc).join(" <span class=sep>·</span> ")}</p>
+        <p class="meta-line">${[guide.author, guide.publisher, guide.year && `${guide.year} edition`, guide.first_published && guide.first_published !== guide.year ? `first published ${guide.first_published}` : ""].filter(Boolean).map(esc).join(" <span class=sep>·</span> ")}</p>
         <p class="buttons">
-          ${g.scan_url ? `<a class="btn" href="${esc(g.scan_url)}" target="_blank" rel="noopener">Read it on the Internet Archive ↗</a>` : `<span class="btn disabled">Scan link coming soon</span>`}
-          ${g.hathitrust_url ? `<a class="btn" href="${esc(g.hathitrust_url)}" target="_blank" rel="noopener">HathiTrust ↗</a>` : ""}
-          <a class="btn" href="#/?guide=${esc(g.id)}">Show its places on the map</a>
+          ${guide.scan_url ? `<a class="btn" href="${esc(guide.scan_url)}" target="_blank" rel="noopener">Read it on the Internet Archive ↗</a>` : `<span class="btn disabled">Scan link coming soon</span>`}
+          ${guide.hathitrust_url ? `<a class="btn" href="${esc(guide.hathitrust_url)}" target="_blank" rel="noopener">HathiTrust ↗</a>` : ""}
+          <a class="btn" href="#/?guide=${esc(guide.id)}">Show its places on the map</a>
         </p>
-        ${g.summary_html}
+        ${guide.summary_html}
       </div>
     </div>
     <div class="two-col">
       <section class="panel">
         <h2>Places in this book, in page order</h2>
-        ${list.length ? `<ol class="page-order">${list.map(({ p, e, rest }) => `<li><a href="#/place/${esc(p.id)}">${esc(p.name)}</a> <span class="meta">${esc(pageRef(e.page))}${rest.length ? `, also ${esc(pagesText(rest))}` : ""}${!e.has_text && e.illustration ? " (illustration)" : ""}${e.mention ? " (mentioned by name)" : ""}</span></li>`).join("")}</ol>` : underConstruction("Not started yet.")}
+        ${list.length ? `<ol class="page-order">${list.map(({ place, entry, rest }) => `<li><a href="#/place/${esc(place.id)}">${esc(place.name)}</a> <span class="meta">${esc(pageRef(entry.page))}${rest.length ? `, also ${esc(pagesText(rest))}` : ""}${!entry.has_text && entry.illustration ? " (illustration)" : ""}${entry.mention ? " (mentioned by name)" : ""}</span></li>`).join("")}</ol>` : underConstruction("Not started yet.")}
       </section>
       <div>
       <section class="panel">
         <h2>At a glance</h2>
         <dl class="glance">
-          <dt>Kind of book</dt><dd>${esc(g.kind)}</dd>
-          ${g.covers ? `<dt>Covers</dt><dd>${esc(g.covers)}</dd>` : ""}
-          <dt>Transcribed so far</dt><dd>${esc(coverage(g))}</dd>
+          <dt>Kind of book</dt><dd>${esc(guide.kind)}</dd>
+          ${guide.covers ? `<dt>Covers</dt><dd>${esc(guide.covers)}</dd>` : ""}
+          <dt>Transcribed so far</dt><dd>${esc(coverage(guide))}</dd>
           <dt>Places on the map</dt><dd>${list.length}</dd>
-          <dt>Map color</dt><dd>${dot(guideColor(g))}${esc(guideColor(g))}</dd>
-          ${shared.length ? `<dt>Illustrations</dt><dd>${shared.map((c) => `<a href="#/illustrations/${esc(c.id)}">${esc(c.title)}</a>`).join(", ")}</dd>` : ""}
+          <dt>Map color</dt><dd>${dot(guideColor(guide))}${esc(guideColor(guide))}</dd>
+          ${shared.length ? `<dt>Illustrations</dt><dd>${shared.map((collection) => `<a href="#/illustrations/${esc(collection.id)}">${esc(collection.title)}</a>`).join(", ")}</dd>` : ""}
         </dl>
       </section>
-      ${readMore(g.read_more)}
+      ${readMore(guide.read_more)}
       </div>
     </div>`;
 }
 
 function comparePage(params) {
-  const a = guides[params.get("a")] ? params.get("a") : DATA.guides[0]?.id;
-  const b =
+  const guideA = guides[params.get("a")] ? params.get("a") : DATA.guides[0]?.id;
+  const guideB =
     params.get("b") && (params.get("b") === "today" || guides[params.get("b")])
       ? params.get("b")
       : "today";
@@ -1218,58 +1256,64 @@ function comparePage(params) {
   const regions = [
     ...new Set(
       DATA.places
-        .filter((p) => p.entries.length && p.regions.length === 1)
-        .map((p) => p.regions[0]),
+        .filter((place) => place.entries.length && place.regions.length === 1)
+        .map((place) => place.regions[0]),
     ),
   ].sort();
-  const tags = [...new Set(DATA.places.flatMap((p) => p.tags))].sort();
-  const opt = (v, text, cur) =>
-    `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(text)}</option>`;
-  const gOpt = (cur) =>
+  const tags = [...new Set(DATA.places.flatMap((place) => place.tags))].sort();
+  const opt = (value, text, selected) =>
+    `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(text)}</option>`;
+  const gOpt = (selected) =>
     DATA.guides
-      .map((g) => opt(g.id, `${surname(g.author)}, ${g.short_title} (${g.year})`, cur))
+      .map((guide) =>
+        opt(guide.id, `${surname(guide.author)}, ${guide.short_title} (${guide.year})`, selected),
+      )
       .join("");
 
-  const inA = (p) => p.entries.some((e) => e.guide === a);
-  const inB = (p) => b === "today" || p.entries.some((e) => e.guide === b);
+  const inA = (place) => place.entries.some((entry) => entry.guide === guideA);
+  const inB = (place) =>
+    guideB === "today" || place.entries.some((entry) => entry.guide === guideB);
   const rows = DATA.places
-    .filter((p) => (b === "today" ? inA(p) : inA(p) || inB(p)))
-    .filter((p) => (!region || p.regions.includes(region)) && (!tag || p.tags.includes(tag)))
+    .filter((place) => (guideB === "today" ? inA(place) : inA(place) || inB(place)))
+    .filter(
+      (place) => (!region || place.regions.includes(region)) && (!tag || place.tags.includes(tag)),
+    )
     .sort(
-      (x, y) =>
-        firstNum(x.entries.find((e) => e.guide === a)?.page ?? 1e9) -
-          firstNum(y.entries.find((e) => e.guide === a)?.page ?? 1e9) ||
-        x.name.localeCompare(y.name),
+      (first, second) =>
+        firstNum(first.entries.find((entry) => entry.guide === guideA)?.page ?? 1e9) -
+          firstNum(second.entries.find((entry) => entry.guide === guideA)?.page ?? 1e9) ||
+        first.name.localeCompare(second.name),
     );
 
-  const count = (statuses) => rows.filter((p) => statuses.includes(p.status)).length;
-  const cell = (p, gid) => {
-    const e = p.entries.find((x) => x.guide === gid);
-    return e
-      ? `${e.mention && !e.summary ? `<span class="meta">Mentioned by name</span>` : `<q>${esc(snippet(e, 140))}</q>`} <span class="meta">${esc(pagesText(p.entries.filter((x) => x.guide === gid)))}</span>`
+  const count = (statuses) => rows.filter((place) => statuses.includes(place.status)).length;
+  const cell = (place, gid) => {
+    const entry = place.entries.find((candidate) => candidate.guide === gid);
+    return entry
+      ? `${entry.mention && !entry.summary ? `<span class="meta">Mentioned by name</span>` : `<q>${esc(snippet(entry, 140))}</q>`} <span class="meta">${esc(pagesText(place.entries.filter((candidate) => candidate.guide === gid)))}</span>`
       : guides[gid].complete
         ? `<span class="meta">Not in this guide</span>`
         : `<span class="meta" title="Not found in the pages entered so far">—</span>`;
   };
-  const colHead = (g) =>
-    `${esc(surname(g.author))}, ${esc(g.year)}<br><span class="th-note">Transcribed: ${esc(coverage(g))}</span>`;
-  const today = (p) => `${statusBadge(p)} ${p.status_summary ? esc(p.status_summary) : ""}`;
-  const gA = guides[a];
+  const colHead = (guide) =>
+    `${esc(surname(guide.author))}, ${esc(guide.year)}<br><span class="th-note">Transcribed: ${esc(coverage(guide))}</span>`;
+  const today = (place) =>
+    `${statusBadge(place)} ${place.status_summary ? esc(place.status_summary) : ""}`;
+  const gA = guides[guideA];
   const rowsA = rows.filter(inA);
   const pages = rowsA
-    .map((p) => p.entries.find((e) => e.guide === a))
+    .map((place) => place.entries.find((entry) => entry.guide === guideA))
     .filter(Boolean)
-    .map((e) => firstNum(e.page))
+    .map((entry) => firstNum(entry.page))
     .filter(Boolean);
 
   return `
     <h1>Then and now</h1>
     <p class="lede">Line the guides up against each other and against today. Every row links to the full entry.</p>
     <form class="compare-form" id="compare-form">
-      <label class="field">Compare <select name="a">${gOpt(a)}</select></label>
-      <label class="field">with <select name="b">${opt("today", "Today", b)}${gOpt(b)}</select></label>
-      <label class="field">Places <select name="region">${opt("", "Everywhere", region)}${regions.map((r) => opt(r, r, region)).join("")}</select></label>
-      <label class="field">Theme <select name="tag">${opt("", "Any theme", tag)}${tags.map((t) => opt(t, label(t), tag)).join("")}</select></label>
+      <label class="field">Compare <select name="a">${gOpt(guideA)}</select></label>
+      <label class="field">with <select name="b">${opt("today", "Today", guideB)}${gOpt(guideB)}</select></label>
+      <label class="field">Places <select name="region">${opt("", "Everywhere", region)}${regions.map((regionName) => opt(regionName, regionName, region)).join("")}</select></label>
+      <label class="field">Theme <select name="tag">${opt("", "Any theme", tag)}${tags.map((tagName) => opt(tagName, label(tagName), tag)).join("")}</select></label>
     </form>
     ${
       gA
@@ -1291,12 +1335,12 @@ function comparePage(params) {
       </section>
     </div>
     <table class="table compare-table">
-      <thead><tr><th>Place</th><th>${colHead(gA)}</th><th>${b === "today" ? "Today" : colHead(guides[b])}</th></tr></thead>
+      <thead><tr><th>Place</th><th>${colHead(gA)}</th><th>${guideB === "today" ? "Today" : colHead(guides[guideB])}</th></tr></thead>
       <tbody>${
         rows
           .map(
-            (p) =>
-              `<tr><td><a href="#/place/${esc(p.id)}">${esc(p.name)}</a></td><td>${cell(p, a)}</td><td>${b === "today" ? today(p) : cell(p, b)}</td></tr>`,
+            (place) =>
+              `<tr><td><a href="#/place/${esc(place.id)}">${esc(place.name)}</a></td><td>${cell(place, guideA)}</td><td>${guideB === "today" ? today(place) : cell(place, guideB)}</td></tr>`,
           )
           .join("") || `<tr><td colspan="3" class="meta">No places match.</td></tr>`
       }</tbody>
@@ -1313,29 +1357,31 @@ const COLLECTION_KINDS = [
 ];
 
 // One line on where a collection's pictures come from; a book's links to its guide page.
-function collectionSource(c) {
-  if (!c.source) {
+function collectionSource(collection) {
+  if (!collection.source) {
     return "";
   }
-  const g = c.kind === "book" && guides[c.guide];
-  return g ? `<a href="#/guide/${esc(g.id)}">${esc(c.source)}</a>` : esc(c.source);
+  const guide = collection.kind === "book" && guides[collection.guide];
+  return guide
+    ? `<a href="#/guide/${esc(guide.id)}">${esc(collection.source)}</a>`
+    : esc(collection.source);
 }
 
-function collectionCard(c) {
-  const first = c.items.find((it) => it.src) || {};
-  const picture = c.cover_thumb || c.cover || first.thumb || first.src;
+function collectionCard(collection) {
+  const first = collection.items.find((item) => item.src) || {};
+  const picture = collection.cover_thumb || collection.cover || first.thumb || first.src;
   return `
-      <a class="card" href="#/illustrations/${esc(c.id)}">
+      <a class="card" href="#/illustrations/${esc(collection.id)}">
         ${picture ? `<img src="${esc(picture)}" alt="" loading="lazy">` : `<div class="img-missing">Image coming soon</div>`}
-        <h2>${esc(c.title)}</h2>
-        <p class="meta">${[c.items.length ? plural(c.items.length, "item") : "Coming soon", esc(c.source), esc(c.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
+        <h2>${esc(collection.title)}</h2>
+        <p class="meta">${[collection.items.length ? plural(collection.items.length, "item") : "Coming soon", esc(collection.source), esc(collection.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
       </a>`;
 }
 
 function illustrationsPage() {
   const groups = COLLECTION_KINDS.map(([kind, heading]) => ({
     heading,
-    collections: DATA.illustrations.filter((c) => c.kind === kind),
+    collections: DATA.illustrations.filter((collection) => collection.kind === kind),
   })).filter((group) => group.collections.length);
   const showHeadings = groups.length > 1;
   return `
@@ -1355,27 +1401,29 @@ function illustrationsPage() {
 }
 
 function collectionPage(id) {
-  const c = collections[id];
-  if (!c) {
+  const collection = collections[id];
+  if (!collection) {
     return notFound("No collection with that id.");
   }
-  const books = DATA.guides.filter((g) => c.items.some((it) => it.guide === g.id));
+  const books = DATA.guides.filter((guide) =>
+    collection.items.some((item) => item.guide === guide.id),
+  );
   return `
-    ${crumbs(["Illustrations", "#/illustrations"], [c.title])}
-    <div class="collection-head${c.cover ? " with-cover" : ""}">
+    ${crumbs(["Illustrations", "#/illustrations"], [collection.title])}
+    <div class="collection-head${collection.cover ? " with-cover" : ""}">
       <div>
-        <h1>${esc(c.title)}</h1>
-        ${c.intro_html}
-        <p class="meta-line">${[collectionSource(c), c.gathers?.signed?.length ? `Signed ${c.gathers.signed.map(esc).join(" or ")}` : "", c.gathers?.stamped?.length ? `Stamped ${c.gathers.stamped.map(esc).join(" or ")}` : "", esc(c.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
+        <h1>${esc(collection.title)}</h1>
+        ${collection.intro_html}
+        <p class="meta-line">${[collectionSource(collection), collection.gathers?.signed?.length ? `Signed ${collection.gathers.signed.map(esc).join(" or ")}` : "", collection.gathers?.stamped?.length ? `Stamped ${collection.gathers.stamped.map(esc).join(" or ")}` : "", esc(collection.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
       </div>
-      ${c.cover ? `<img class="collection-cover" src="${esc(c.cover)}" alt="">` : ""}
+      ${collection.cover ? `<img class="collection-cover" src="${esc(collection.cover)}" alt="">` : ""}
     </div>
     <section class="panel">
       <h2>The illustrations</h2>
       ${
-        c.items.length
+        collection.items.length
           ? `<p class="meta">Click or tap a picture to see it larger.</p>
-             <div class="illus-grid">${c.items.map((it) => figure(it)).join("")}</div>`
+             <div class="illus-grid">${collection.items.map((item) => figure(item)).join("")}</div>`
           : underConstruction("Coming soon.")
       }
     </section>
@@ -1383,7 +1431,7 @@ function collectionPage(id) {
       books.length
         ? `<section class="panel"><h2>Books that use them</h2>
       <table class="table"><thead><tr><th>Book</th><th>Year</th><th>Publisher</th><th>Illustrations</th></tr></thead>
-      <tbody>${books.map((g) => `<tr><td><a href="#/guide/${esc(g.id)}"><i>${esc(g.short_title)}</i></a>, ${esc(g.author)}</td><td>${esc(g.year)}</td><td>${esc(g.publisher)}</td><td>${c.items.filter((it) => it.guide === g.id).length}</td></tr>`).join("")}</tbody></table>
+      <tbody>${books.map((guide) => `<tr><td><a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a>, ${esc(guide.author)}</td><td>${esc(guide.year)}</td><td>${esc(guide.publisher)}</td><td>${collection.items.filter((it) => it.guide === guide.id).length}</td></tr>`).join("")}</tbody></table>
     </section>`
         : ""
     }`;
@@ -1396,7 +1444,7 @@ function textPage(name, section) {
   const heads = [...holder.querySelectorAll("h2[id]")];
   const side =
     heads.length > 3
-      ? `<nav class="side-menu" aria-label="On this page"><ul>${heads.map((h) => `<li><a href="#/${name}/${esc(h.id)}">${esc(h.textContent)}</a></li>`).join("")}</ul></nav>`
+      ? `<nav class="side-menu" aria-label="On this page"><ul>${heads.map((heading) => `<li><a href="#/${name}/${esc(heading.id)}">${esc(heading.textContent)}</a></li>`).join("")}</ul></nav>`
       : "";
   return `<div class="text-page${side ? " with-side" : ""}">${side}<article class="prose">${html}</article></div>`;
 }
@@ -1432,17 +1480,17 @@ function route() {
     return;
   }
 
-  for (const a of document.querySelectorAll(".main-nav a")) {
-    const nav = a.dataset.nav;
+  for (const link of document.querySelectorAll(".main-nav a")) {
+    const nav = link.dataset.nav;
     const on =
       (nav === "map" && !section) ||
       nav === section ||
       (nav === "places" && section === "place") ||
       (nav === "guides" && section === "guide");
     if (on) {
-      a.setAttribute("aria-current", "page");
+      link.setAttribute("aria-current", "page");
     } else {
-      a.removeAttribute("aria-current");
+      link.removeAttribute("aria-current");
     }
   }
 
@@ -1564,9 +1612,9 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("input", (ev) => {
   if (ev.target.id === "places-search") {
-    const q = ev.target.value.trim().toLowerCase();
+    const query = ev.target.value.trim().toLowerCase();
     for (const tr of document.querySelectorAll("#places-table tbody tr")) {
-      tr.hidden = q && !tr.dataset.names.includes(q);
+      tr.hidden = query && !tr.dataset.names.includes(query);
     }
   }
 });
@@ -1582,12 +1630,12 @@ const MARQUEE_SPEED = 50; // pixels per second
 // ---- Header, marquee and footer ---------------------------------------------------
 
 function showFrame(data) {
-  const s = data.site || {};
-  if (s.tagline) {
-    $("tagline").textContent = s.tagline;
+  const site = data.site || {};
+  if (site.tagline) {
+    $("tagline").textContent = site.tagline;
   }
-  if (s.intro) {
-    $("intro").textContent = s.intro;
+  if (site.intro) {
+    $("intro").textContent = site.intro;
     $("intro").hidden = false;
   }
   $("marquee-pause").addEventListener("click", (ev) => {
@@ -1598,23 +1646,23 @@ function showFrame(data) {
       ? "Play the scrolling text"
       : "Pause the scrolling text";
   });
-  if (s.marquee && s.marquee.length) {
+  if (site.marquee && site.marquee.length) {
     // The text is repeated to fill the screen twice over, then slid left by
     // exactly half, so it loops without a gap. CSS does the moving, which is
     // smoother than the old <marquee> tag.
-    const text = "★ " + s.marquee.join(" ★ ") + "\u00a0"; // the next copy supplies the closing ★
+    const text = "★ " + site.marquee.join(" ★ ") + "\u00a0"; // the next copy supplies the closing ★
     const track = $("marquee-track");
     $("marquee").hidden = false;
     const fill = () => {
       track.innerHTML = `<span>${esc(text)}</span>`;
-      const w = track.firstElementChild.offsetWidth || 1;
-      const copies = Math.max(1, Math.ceil(window.innerWidth / w));
+      const width = track.firstElementChild.offsetWidth || 1;
+      const copies = Math.max(1, Math.ceil(window.innerWidth / width));
       const half = Array.from(
         { length: copies },
-        (_, i) => `<span${i ? ' aria-hidden="true"' : ""}>${esc(text)}</span>`,
+        (unused, i) => `<span${i ? ' aria-hidden="true"' : ""}>${esc(text)}</span>`,
       ).join("");
       track.innerHTML = half + half.replace(/<span>/g, '<span aria-hidden="true">');
-      $("marquee").style.setProperty("--marquee-time", `${(w * copies) / MARQUEE_SPEED}s`);
+      $("marquee").style.setProperty("--marquee-time", `${(width * copies) / MARQUEE_SPEED}s`);
     };
     fill();
     if (document.fonts) {
@@ -1630,7 +1678,7 @@ function showFrame(data) {
     $("updated").innerHTML = " <span class=sep>·</span> Last updated " + fmtDate(data.updated);
   }
 
-  const code = s.goatcounter;
+  const code = site.goatcounter;
   if (!code) {
     return;
   }
@@ -1643,7 +1691,7 @@ function showFrame(data) {
   document.body.appendChild(script);
   // Show the running total for the whole site.
   fetch(base + "/counter/TOTAL.json")
-    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
     .then((res) => {
       const digits = String(res.count || "").replace(/\D/g, "");
       if (!digits) {
@@ -1652,7 +1700,7 @@ function showFrame(data) {
       $("visitor-digits").innerHTML = digits
         .padStart(6, "0")
         .split("")
-        .map((c) => `<span>${c}</span>`)
+        .map((digit) => `<span>${digit}</span>`)
         .join("");
       $("visitors").hidden = false;
     })
@@ -1662,14 +1710,16 @@ function showFrame(data) {
 // ---- Start ----------------------------------------------------------------------------
 
 fetch("data.json")
-  .then((r) => r.json())
+  .then((response) => response.json())
   .then((data) => {
     DATA = data;
     DATA.illustrations ||= [];
     DATA.pages ||= {};
-    guides = Object.fromEntries(data.guides.map((g) => [g.id, g]));
-    places = Object.fromEntries(data.places.map((p) => [p.id, p]));
-    collections = Object.fromEntries(data.illustrations.map((c) => [c.id, c]));
+    guides = Object.fromEntries(data.guides.map((guide) => [guide.id, guide]));
+    places = Object.fromEntries(data.places.map((place) => [place.id, place]));
+    collections = Object.fromEntries(
+      data.illustrations.map((collection) => [collection.id, collection]),
+    );
     showFrame(data);
     setUpZoom();
     setUpMap();
