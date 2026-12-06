@@ -1104,6 +1104,15 @@ function placePage(id) {
       <div class="place-main">
         ${groups.length > 1 ? `<p class="guide-count">In ${groups.length} guides</p>` : ""}
         ${groups.length ? groups.map(guideSection).join("") : `<section class="panel"><p class="meta">No guide entries yet.</p></section>`}
+        <section class="panel today">
+          ${place.photos.length ? place.photos.map((photo) => `<figure class="photo"><img src="${esc(photo.src)}" alt="${esc(photo.caption || place.name)}" loading="lazy">${photo.caption ? `<figcaption>${esc(photo.caption)}</figcaption>` : ""}</figure>`).join("") : ""}
+          <h2>Back over the range: today</h2>
+          <p class="badges">${statusBadge(place)} ${visitedBadge(place)}</p>
+          ${place.status_summary ? `<p>${esc(place.status_summary)}</p>` : ""}
+          ${place.status_source ? `<p class="meta status-source">Source: ${esc(place.status_source)}</p>` : ""}
+          ${place.notes_html || ""}
+          ${place.tags.length ? `<p class="tags">${place.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join(" ")}</p>` : ""}
+        </section>
         ${illus.length ? `<section class="illus-row">${illus.map((item) => figure(item)).join("")}</section>` : ""}
         ${
           kids.length
@@ -1116,21 +1125,10 @@ function placePage(id) {
         ${pager}
       </div>
       <div class="place-side">
-        <section class="panel minimap-panel">
-          <div id="minimap" class="minimap" role="img" aria-label="Map showing where ${esc(place.name)} is"></div>
-          <p class="minimap-links">${place.precision !== "exact" ? `<span class="approx">${esc(label(place.precision))} location</span>` : ""}<a href="#/?place=${esc(place.id)}">Show on the big map →</a></p>
-        </section>
-        <section class="panel today">
-          ${place.photos.length ? place.photos.map((ph) => `<figure class="photo"><img src="${esc(ph.src)}" alt="${esc(ph.caption || place.name)}" loading="lazy">${ph.caption ? `<figcaption>${esc(ph.caption)}</figcaption>` : ""}</figure>`).join("") : ""}
-          <h2>Back over the range: today</h2>
-          <p class="badges">${statusBadge(place)} ${visitedBadge(place)}</p>
-          ${place.status_summary ? `<p>${esc(place.status_summary)}</p>` : ""}
-          ${place.status_source ? `<p class="meta status-source">Source: ${esc(place.status_source)}</p>` : ""}
-          ${place.notes_html || ""}
-          ${place.tags.length ? `<p class="tags">${place.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join(" ")}</p>` : ""}
-        </section>
         <section class="panel" id="get-there">
           <h2>Get there</h2>
+          <div id="minimap" class="minimap" role="img" aria-label="Map showing where ${esc(place.name)} is"></div>
+          <p class="minimap-link"><a href="#/?place=${esc(place.id)}">Show on the big map →</a></p>
           <p class="meta">${lat}, ${lon}${place.coords_source ? " <span class=sep>·</span> " + esc(place.coords_source) : ""}${place.precision !== "exact" ? ` <span class=sep>·</span> <span class="approx">${esc(place.precision)} location</span>` : ""}</p>
           <p class="buttons">
             <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" rel="noopener">Google Maps ↗</a>

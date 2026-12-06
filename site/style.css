@@ -1554,23 +1554,15 @@ details.more-filters {
   color: #2e6b26;
 }
 
-/* The small map on a place page. */
-.minimap-panel {
-  padding: 8px;
-}
+/* The small map on a place page, in the "Get there" box. */
 .minimap {
   height: 240px;
   border: 2px inset #9dbf8e;
 }
-.minimap-links {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 6px 4px 0;
+.minimap-link {
+  margin: 4px 0 8px;
+  text-align: right;
   font-size: 15px;
-}
-.minimap-links a {
-  margin-left: auto;
 }
 /* Nearby places are small dots in their guide's color, so this place stands out. */
 .place-marker.nearby .place-badge {
@@ -1590,19 +1582,7 @@ details.more-filters {
     0 2px 6px rgb(0 0 0 / 50%);
 }
 @media (max-width: 760px) {
-  /* On a phone the small map comes first, right under the place's name. */
-  .place-grid {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .place-side {
-    display: contents;
-  }
-  .minimap-panel {
-    order: -1;
-  }
   .minimap {
-    height: 180px;
+    height: 200px;
   }
 }
