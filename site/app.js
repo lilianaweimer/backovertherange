@@ -241,16 +241,21 @@ function credits(word, names = []) {
       : `${linked.slice(0, -1).join(", ")} and ${linked[linked.length - 1]}`;
   return `${word} ${list}`;
 }
-// A picture with its caption. The inline picture is the small copy the build makes (it.thumb);
-// clicking it opens the full-size one in the large view.
-function figure(item, cls = "") {
+// The stand-in shown where a picture hasn't been added yet.
+function missingImage() {
+  return `<div class="img-missing">Image coming soon</div>`;
+}
+// A picture with its caption. The inline picture is the small copy the build makes (item.thumb);
+// clicking it opens the full-size one in the large view. showBook is false when the gallery
+// already names the one book all its pictures come from.
+function figure(item, showBook = true) {
   const guide = guides[item.guide];
   // The book on one line, then page, material and signatures, so a dot never starts a line.
   const rest = [esc(pageRef(item.page)), esc(item.material), credits("signed", item.signed)].filter(
     Boolean,
   );
   const bits = [
-    guide ? `<i>${esc(guide.short_title)}</i>` : "",
+    guide && showBook ? `<i>${esc(guide.short_title)}</i>` : "",
     rest.join(" <span class=sep>·</span> "),
   ].filter(Boolean);
   // Name the place it shows, unless this is that place's own page.
@@ -258,10 +263,21 @@ function figure(item, cls = "") {
     item.place && places[item.place] && item.place !== currentPlace
       ? `<br><a href="#/place/${esc(item.place)}">${esc(places[item.place].name)}</a>`
       : "";
-  return `<figure class="illus ${cls}">
-    ${item.src ? zoomable(item) : `<div class="img-missing">Image coming soon</div>`}
+  return `<figure class="illus">
+    ${item.src ? zoomable(item) : missingImage()}
     <figcaption><strong>${esc(item.title)}</strong>${bits.map((line) => "<br>" + line).join("")}${where}</figcaption>
   </figure>`;
+}
+
+// A grid of pictures, each opening the large view; used on place pages and collection pages.
+// When every picture comes from one book, the book is named once above the grid instead of
+// under each picture.
+function gallery(items) {
+  const bookIds = new Set(items.map((item) => item.guide));
+  const oneBook = bookIds.size === 1 ? guides[items[0].guide] : null;
+  const from = oneBook ? `From <i>${esc(oneBook.short_title)}</i>. ` : "";
+  return `<p class="meta">${from}Click or tap a picture to see it larger.</p>
+    <div class="illus-grid">${items.map((item) => figure(item, !oneBook)).join("")}</div>`;
 }
 
 // ---- Large view of an illustration --------------------------------------------------
@@ -270,7 +286,7 @@ function figure(item, cls = "") {
 
 let zoomList = []; // the pictures on the page now showing, in order
 let currentPlace = ""; // the place whose page is showing, if any
-// The picture as a button that opens the large view. 'it' needs src and title; guide, page,
+// The picture as a button that opens the large view. 'item' needs src and title; guide, page,
 // material, signatures, stamps and place are shown when there.
 function zoomable(item) {
   let index = zoomList.findIndex((shown) => shown.src === item.src);
@@ -1053,7 +1069,7 @@ function placePage(id) {
       <div class="place-main">
         ${groups.length > 1 ? `<p class="guide-count">In ${groups.length} guides</p>` : ""}
         ${groups.length ? groups.map(guideSection).join("") : `<section class="panel"><p class="meta">No guide entries yet.</p></section>`}
-        ${illus.length ? `<section class="illus-row">${illus.map((item) => figure(item)).join("")}</section>` : ""}
+        ${illus.length ? `<section class="panel"><h2>Illustrations</h2>${gallery(illus)}</section>` : ""}
         ${
           kids.length
             ? `<section class="panel"><h2>Places in ${esc(place.name)}</h2>
@@ -1066,7 +1082,7 @@ function placePage(id) {
       </div>
       <div class="place-side">
         <section class="panel today">
-          ${place.photos.length ? place.photos.map((ph) => `<figure class="photo"><img src="${esc(ph.src)}" alt="${esc(ph.caption || place.name)}" loading="lazy">${ph.caption ? `<figcaption>${esc(ph.caption)}</figcaption>` : ""}</figure>`).join("") : ""}
+          ${place.photos.length ? place.photos.map((photo) => `<figure class="photo"><img src="${esc(photo.src)}" alt="${esc(photo.caption || place.name)}" loading="lazy">${photo.caption ? `<figcaption>${esc(photo.caption)}</figcaption>` : ""}</figure>`).join("") : ""}
           <h2>Back over the range: today</h2>
           <p class="badges">${statusBadge(place)} ${visitedBadge(place)}</p>
           ${place.status_summary ? `<p>${esc(place.status_summary)}</p>` : ""}
@@ -1372,7 +1388,7 @@ function collectionCard(collection) {
   const picture = collection.cover_thumb || collection.cover || first.thumb || first.src;
   return `
       <a class="card" href="#/illustrations/${esc(collection.id)}">
-        ${picture ? `<img src="${esc(picture)}" alt="" loading="lazy">` : `<div class="img-missing">Image coming soon</div>`}
+        ${picture ? `<img src="${esc(picture)}" alt="" loading="lazy">` : missingImage()}
         <h2>${esc(collection.title)}</h2>
         <p class="meta">${[collection.items.length ? plural(collection.items.length, "item") : "Coming soon", esc(collection.source), esc(collection.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
       </a>`;
@@ -1420,18 +1436,13 @@ function collectionPage(id) {
     </div>
     <section class="panel">
       <h2>The illustrations</h2>
-      ${
-        collection.items.length
-          ? `<p class="meta">Click or tap a picture to see it larger.</p>
-             <div class="illus-grid">${collection.items.map((item) => figure(item)).join("")}</div>`
-          : underConstruction("Coming soon.")
-      }
+      ${collection.items.length ? gallery(collection.items) : underConstruction("Coming soon.")}
     </section>
     ${
       books.length
         ? `<section class="panel"><h2>Books that use them</h2>
       <table class="table"><thead><tr><th>Book</th><th>Year</th><th>Publisher</th><th>Illustrations</th></tr></thead>
-      <tbody>${books.map((guide) => `<tr><td><a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a>, ${esc(guide.author)}</td><td>${esc(guide.year)}</td><td>${esc(guide.publisher)}</td><td>${collection.items.filter((it) => it.guide === guide.id).length}</td></tr>`).join("")}</tbody></table>
+      <tbody>${books.map((guide) => `<tr><td><a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a>, ${esc(guide.author)}</td><td>${esc(guide.year)}</td><td>${esc(guide.publisher)}</td><td>${collection.items.filter((item) => item.guide === guide.id).length}</td></tr>`).join("")}</tbody></table>
     </section>`
         : ""
     }`;
