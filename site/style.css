@@ -324,6 +324,69 @@ button.btn {
   vertical-align: 0;
   flex: none;
 }
+/* An icon for a kind of place (site/images/categories/), drawn in the current text color. */
+.category-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+/* A place's badge: its guide's color with the icon for its kind of place on top. */
+.place-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 7px;
+  flex: none;
+  vertical-align: middle;
+  color: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+}
+.place-badge .category-icon {
+  width: 62%;
+  height: 62%;
+}
+.place-badge.approximate {
+  border-style: dashed;
+}
+.place-badge.no-entries {
+  color: var(--ink);
+  opacity: 0.75;
+}
+/* On the map, keep in step with MARKER_SIZE in app.js. */
+.place-marker .place-badge {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+}
+.category-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.category-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px;
+  font: 600 14px var(--heading);
+  color: var(--ink);
+  cursor: pointer;
+  background: var(--sage-light);
+  border: 2px outset var(--sage-mid);
+}
+.category-button[aria-pressed="true"] {
+  background: var(--sage);
+  border-style: inset;
+}
 .dot.dashed {
   background: var(--paper);
   border-style: dashed;
@@ -406,7 +469,8 @@ button.btn {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.checks {
+.checks,
+.category-filter {
   border: 0;
   padding: 0;
   margin: 0;
@@ -415,7 +479,8 @@ button.btn {
   gap: 4px;
   font-size: 17px;
 }
-.checks legend {
+.checks legend,
+.category-filter legend {
   font: 13px var(--heading);
   color: var(--ink-soft);
   margin-bottom: 4px;
@@ -527,6 +592,12 @@ button.btn {
   display: flex;
   align-items: center;
 }
+.key-heading {
+  margin-top: 4px;
+}
+.key-items .category-icon {
+  margin: 0 8px 0 0;
+}
 .key em {
   font-family: var(--body);
   font-size: 15px;
@@ -560,6 +631,13 @@ button.btn {
   font-style: italic;
   font-size: 13px;
   color: var(--ink-mute);
+}
+.popup-kind {
+  display: flex;
+  align-items: center;
+  font: 700 12px var(--heading);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .popup-name {
   font: 700 16px var(--heading);

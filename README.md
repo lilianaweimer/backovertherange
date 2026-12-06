@@ -111,6 +111,8 @@ place's id. Use lowercase and dashes, and add the state so ids stay unique: `sis
 - `status_source` (optional): where the status comes from, e.g. `USGS GNIS: historical`. Shown as
   "Source: …" under the status.
 - `category`: `town`, `depot`, `natural-feature`, `building`, `resort`, `mine`, `route`, or `other`.
+  Each category has an icon, shown inside the place's map marker, in lists, and on the "Kind of
+  place" filter buttons (see [Category icons](#category-icons)).
 - `photos` (optional): your own photos. Upload them to `site/images/`, then list them:
   `photos: [{file: tahoe-2018.jpg, caption: "South shore, July 2018"}]`.
 - `read_more` (optional): related books or articles, shown as "Read more" on the place's page. One
@@ -348,9 +350,48 @@ Leave it empty and the counter stays hidden.
   quick with thousands of entries. The build also shrinks published images over 1600px.
 - `.github/workflows/site.yml` runs the build and publishes `dist/` to GitHub Pages.
 
-To add a status or category, add it to the lists at the top of `scripts/build.py`, and give a status
-a label in `site/app.js` (`STATUS_LABELS`). Kinds of book need no setup: write any `kind:` in
-`data/guides.yml` and the site groups by it.
+To add a status or category, add it to the lists at the top of `scripts/build.py`, give a status a
+label in `site/app.js` (`STATUS_LABELS`), and give a category an icon (below). Kinds of book need no
+setup: write any `kind:` in `data/guides.yml` and the site groups by it.
+
+### Category icons
+
+Each kind of place has an icon: `site/images/categories/<category>.svg`, named exactly like the
+category. The site draws the icon in white on the guide's color in map markers, and in the text
+color on the filter buttons and in the key, so the file's own colors don't matter. The icons are the
+"fill" style of [Phosphor Icons](https://phosphoricons.com) (MIT license, in
+`site/images/categories/LICENSE`):
+
+| Category          | File                  | Phosphor icon |
+| ----------------- | --------------------- | ------------- |
+| `town`            | `town.svg`            | House         |
+| `depot`           | `depot.svg`           | Train         |
+| `natural-feature` | `natural-feature.svg` | Mountains     |
+| `building`        | `building.svg`        | Bank          |
+| `resort`          | `resort.svg`          | Bed           |
+| `mine`            | `mine.svg`            | Shovel        |
+| `route`           | `route.svg`           | Path          |
+| `other`           | `other.svg`           | Map Pin       |
+
+To change an icon, find one on phosphoricons.com, set the weight to **Fill**, download the SVG, and
+save it over the old file with the category's name. For example, to use "Hammer" for mines:
+
+```
+site/images/categories/mine.svg   <- replace this file with hammer-fill.svg, renamed
+```
+
+To add a category, add it to `CATEGORIES` in `scripts/build.py` and save its icon the same way:
+
+```
+# scripts/build.py
+CATEGORIES = {"town", "depot", ..., "other", "bridge"}
+
+# then add the icon
+site/images/categories/bridge.svg
+```
+
+The map key and the filter buttons list every category that a place uses, A to Z, with "Other" last,
+so nothing else needs to change.
 
 ## Finding more guides
 
