@@ -85,6 +85,22 @@ All the text on the site lives in plain files, so you never need to touch the HT
     sort_note: Pick a book above to put the list in that book's page order.
   ```
 
+- **The Guides page's opening line, and the filter and sort menus** on the Guides page and on each
+  illustrations collection: `list_menus` in `data/site.yml`. In `guides_count` and `pictures_count`,
+  `{shown}` becomes how many are showing and `{total}` how many there are. Each `sort_<name>` line
+  names one choice in a "Sort by" menu. The full list is in the file; for example:
+
+  ```yaml
+  list_menus:
+    guides_lede:
+      The books on the map. Each guide is in the US public domain and links to a full scan.
+    sort_label: Sort by
+    sort_year: Year
+    guides_count: Showing {shown} of {total} books
+    pictures_count: Showing {shown} of {total} illustrations
+    no_match: Nothing matches. Try another choice.
+  ```
+
 - **An illustration collection's intro:** `intro` in `data/illustrations/<collection>.yml`.
 - **Colors and fonts:** the variables at the top of `site/style.css`.
 
@@ -449,9 +465,9 @@ opens and back beside the map when you leave.
   town, the town still shows, faded, so you can see where the sub-place is. Other sorts list
   sub-places on their own, with an "In Pueblo" line.
 
-To add a sort, give it a name in `places` in `data/site.yml` (and a default in `PLACES_DEFAULTS` in
-`scripts/build.py`), add it to the list of sorts in `setUpFilters()`, and add a matching branch in
-`sortPlaces()` in `site/app.js`:
+To add a sort, give it a name in `places` in `data/site.yml` (and its name in the `places` list in
+`SITE_WORDS` in `scripts/build.py`), add it to the list of sorts in `setUpFilters()`, and add a
+matching branch in `sortPlaces()` in `site/app.js`:
 
 ```yaml
 # data/site.yml, under places:
@@ -468,6 +484,31 @@ sort_category: Kind of place
 } else if (sort === "category") {
   sorted.sort((first, second) => first.category.localeCompare(second.category));
 }
+```
+
+The Guides page and each illustrations collection have their own, smaller menus, made by
+`listControls()` in `site/app.js`. Their choices are kept in the page's address, such as
+`#/illustrations/wood-1889?shows=without&sort=title`, so a filtered list can be linked to and the
+back button undoes a choice. A menu with only one real choice is left out: a collection with
+pictures from one book has no Book menu, and the Signed menu appears once some pictures have
+`signed:` names.
+
+- Guides: Kind of book, Show (all books, on the map, coming soon), and Sort by (kind of book, year,
+  title, author).
+- A collection: Book, Signed, Shows (a place or no place), and Sort by (page, title, place).
+
+To add a menu, put its words in `list_menus` in `data/site.yml` (and its name in the `list_menus`
+list in `SITE_WORDS` in `scripts/build.py`), add one entry to the list given to `listControls()`,
+then use its choice to filter:
+
+```yaml
+# data/site.yml, under list_menus:
+stamped: Stamped
+```
+
+```js
+// site/app.js, in collectionGallery()
+{ name: "stamped", label: words.stamped, choices: [["", words.anyone], ...stampers.map((name) => [name, name])] },
 ```
 
 ## Finding more guides

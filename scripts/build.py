@@ -540,6 +540,10 @@ SITE_WORDS = {
     "minimap": ["big_map_link", "label"],
     "places": ["lede", "map_link", "filter_heading", "sort_label", "sort_name", "sort_guide",
                "sort_region", "sort_status", "sort_note"],
+    "list_menus": ["guides_lede", "kind", "all_kinds", "show", "all_books", "on_map", "coming_soon",
+                   "book", "signed", "anyone", "shows", "any", "a_place", "no_place", "sort_label",
+                   "sort_kind", "sort_year", "sort_title", "sort_author", "sort_page", "sort_place",
+                   "guides_count", "pictures_count", "no_match"],
 }
 SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": "",
                  **{name: {key: "" for key in keys} for name, keys in SITE_WORDS.items()}}

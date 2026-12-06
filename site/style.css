@@ -1676,3 +1676,23 @@ details.more-filters {
     height: 200px;
   }
 }
+
+/* Filter and sort menus above a shorter list, such as the Guides page or a collection's pictures. */
+.list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 0 0 8px;
+}
+.list-controls .field {
+  flex: 0 1 200px;
+  min-width: 0;
+}
+.list-count {
+  margin: 0 0 12px;
+}
+@media (max-width: 760px) {
+  .list-controls .field {
+    flex: 1 1 40%;
+  }
+}
