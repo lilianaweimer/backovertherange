@@ -25,50 +25,52 @@ const STATUS_LABELS = {
 // ---- Small helpers ---------------------------------------------------------
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) =>
-  String(s ?? "").replace(
+const esc = (value) =>
+  String(value ?? "").replace(
     /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char],
   );
-const label = (s) =>
-  String(s)
+const label = (value) =>
+  String(value)
     .replace(/-/g, " ")
-    .replace(/^\w/, (c) => c.toUpperCase());
+    .replace(/^\w/, (char) => char.toUpperCase());
 // "p. 53", "pp. 53–54", "p. xii"; a word like "frontispiece" or "facing p. 40" is shown as written.
-const pageRef = (p) => {
-  if (!p) {
+const pageRef = (page) => {
+  if (!page) {
     return "";
   }
-  const s = String(p);
-  if (!/^(\d|[ivxlcdm]+\b)/i.test(s)) {
-    return s;
+  const text = String(page);
+  if (!/^(\d|[ivxlcdm]+\b)/i.test(text)) {
+    return text;
   }
-  return (/[-–,]/.test(s) ? "pp. " : "p. ") + s.replace("-", "–");
+  return (/[-–,]/.test(text) ? "pp. " : "p. ") + text.replace("-", "–");
 };
 const surname = (author) => String(author).trim().split(/\s+/).pop();
-const firstNum = (p) => parseInt(String(p), 10) || 0;
-const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const firstNum = (page) => parseInt(String(page), 10) || 0;
+const plural = (count, one, many = one + "s") => `${count} ${count === 1 ? one : many}`;
 const fmtDate = (iso) => {
-  const d = new Date(iso + "T12:00:00");
-  return isNaN(d) ? iso : d.toLocaleDateString("en-US");
+  const date = new Date(iso + "T12:00:00");
+  return isNaN(date) ? iso : date.toLocaleDateString("en-US");
 };
 // "yes" -> "", 2018 -> "2018", 2018-07 -> "July 2018", 2018-07-10 -> "July 10, 2018".
-const fmtVisited = (v) => {
-  const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(v || ""));
-  if (!m) {
+const fmtVisited = (visited) => {
+  const match = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(visited || ""));
+  if (!match) {
     return "";
   }
-  if (!m[2]) {
-    return m[1];
+  if (!match[2]) {
+    return match[1];
   }
-  const d = new Date(+m[1], +m[2] - 1, +(m[3] || 15));
-  return d.toLocaleDateString(
+  const date = new Date(+match[1], +match[2] - 1, +(match[3] || 15));
+  return date.toLocaleDateString(
     "en-US",
-    m[3] ? { month: "long", day: "numeric", year: "numeric" } : { month: "long", year: "numeric" },
+    match[3]
+      ? { month: "long", day: "numeric", year: "numeric" }
+      : { month: "long", year: "numeric" },
   );
 };
-const coordText = (p) =>
-  `${Math.abs(p.lat).toFixed(2)}° ${p.lat >= 0 ? "N" : "S"}, ${Math.abs(p.lon).toFixed(2)}° ${p.lon >= 0 ? "E" : "W"}`;
+const coordText = (place) =>
+  `${Math.abs(place.lat).toFixed(2)}° ${place.lat >= 0 ? "N" : "S"}, ${Math.abs(place.lon).toFixed(2)}° ${place.lon >= 0 ? "E" : "W"}`;
 
 let DATA,
   guides = {},
@@ -76,10 +78,12 @@ let DATA,
   collections = {};
 
 function kindsInUse() {
-  return [...new Set(DATA.guides.map((g) => g.kind))].sort((a, b) => a.localeCompare(b));
+  return [...new Set(DATA.guides.map((guide) => guide.kind))].sort((first, second) =>
+    first.localeCompare(second),
+  );
 }
-function guideColor(g) {
-  return g.color || FALLBACK_COLORS[DATA.guides.indexOf(g) % FALLBACK_COLORS.length];
+function guideColor(guide) {
+  return guide.color || FALLBACK_COLORS[DATA.guides.indexOf(guide) % FALLBACK_COLORS.length];
 }
 // Sub-places: a place can name another as its 'parent' (Golden Gate Park in San Francisco).
 let onMap = new Set(); // markers currently on the map
@@ -87,44 +91,49 @@ let kidsByParent; // built once: looking through every place for each place gets
 function childrenOf(id) {
   if (!kidsByParent) {
     kidsByParent = {};
-    for (const q of DATA.places) {
-      if (q.parent) {
-        (kidsByParent[q.parent] ||= []).push(q);
+    for (const place of DATA.places) {
+      if (place.parent) {
+        (kidsByParent[place.parent] ||= []).push(place);
       }
     }
     for (const list of Object.values(kidsByParent)) {
-      list.sort((a, b) => a.name.localeCompare(b.name));
+      list.sort((first, second) => first.name.localeCompare(second.name));
     }
   }
   return kidsByParent[id] || [];
 }
-function ancestors(p) {
+function ancestors(place) {
   const out = [];
-  for (let q = places[p.parent]; q && out.length < 50; q = places[q.parent]) {
-    out.unshift(q);
+  for (
+    let ancestor = places[place.parent];
+    ancestor && out.length < 50;
+    ancestor = places[ancestor.parent]
+  ) {
+    out.unshift(ancestor);
   }
   return out;
 }
-const inParent = (p) => (p.parent && places[p.parent] ? `In ${places[p.parent].name}` : "");
-function placeGuides(p) {
-  return [...new Set(p.entries.map((e) => e.guide))];
+const inParent = (place) =>
+  place.parent && places[place.parent] ? `In ${places[place.parent].name}` : "";
+function placeGuides(place) {
+  return [...new Set(place.entries.map((entry) => entry.guide))];
 }
-function placeColor(p) {
-  const gs = placeGuides(p);
-  if (!gs.length) {
+function placeColor(place) {
+  const guideIds = placeGuides(place);
+  if (!guideIds.length) {
     return NO_ENTRY_COLOR;
   }
-  return gs.length > 1 ? MULTI_COLOR : guideColor(guides[gs[0]]);
+  return guideIds.length > 1 ? MULTI_COLOR : guideColor(guides[guideIds[0]]);
 }
 let illusByPlace;
 function illustrationsFor(placeId) {
   if (!illusByPlace) {
     illusByPlace = {};
-    for (const c of DATA.illustrations) {
-      for (const it of c.items) {
+    for (const collection of DATA.illustrations) {
+      for (const item of collection.items) {
         // An item tagged into other collections is listed there too; count it once, from its home file.
-        if (it.place && (it.home || c.id) === c.id) {
-          (illusByPlace[it.place] ||= []).push({ ...it, collection: c });
+        if (item.place && (item.home || collection.id) === collection.id) {
+          (illusByPlace[item.place] ||= []).push({ ...item, collection: collection });
         }
       }
     }
@@ -132,58 +141,58 @@ function illustrationsFor(placeId) {
   return illusByPlace[placeId] || [];
 }
 // A place's entries, one group per guide (oldest guide first, then by page).
-function byGuide(p) {
+function byGuide(place) {
   const groups = new Map();
-  for (const e of p.entries) {
-    if (!groups.has(e.guide)) {
-      groups.set(e.guide, []);
+  for (const entry of place.entries) {
+    if (!groups.has(entry.guide)) {
+      groups.set(entry.guide, []);
     }
-    groups.get(e.guide).push(e);
+    groups.get(entry.guide).push(entry);
   }
-  return [...groups].map(([gid, es]) => ({ g: guides[gid], es }));
+  return [...groups].map(([gid, entries]) => ({ guide: guides[gid], entries }));
 }
 // "p. 11", or "pp. 11, 17–22" for several entries in one guide.
-function pagesText(es) {
-  const ps = es.map((e) => e.page).filter(Boolean);
-  if (!ps.length) {
+function pagesText(entries) {
+  const pages = entries.map((entry) => entry.page).filter(Boolean);
+  if (!pages.length) {
     return "";
   }
-  if (ps.length === 1) {
-    return pageRef(ps[0]);
+  if (pages.length === 1) {
+    return pageRef(pages[0]);
   }
-  return "pp. " + ps.map((x) => String(x).replace("-", "–")).join(", ");
+  return "pp. " + pages.map((page) => String(page).replace("-", "–")).join(", ");
 }
 // "Wood, 1889 · pp. 11, 17–22 · Ingersoll, 1885 · p. 4" for lists.
-function citeAll(p, sep = " <span class=sep>·</span> ") {
-  return byGuide(p)
-    .map(({ g, es }) => {
-      const pages = pagesText(es);
-      return `${esc(surname(g.author))}, ${esc(g.year)}${pages ? " <span class=sep>·</span> " + esc(pages) : ""}`;
+function citeAll(place, sep = " <span class=sep>·</span> ") {
+  return byGuide(place)
+    .map(({ guide, entries }) => {
+      const pages = pagesText(entries);
+      return `${esc(surname(guide.author))}, ${esc(guide.year)}${pages ? " <span class=sep>·</span> " + esc(pages) : ""}`;
     })
     .join(sep);
 }
-function snippet(e, max = 110) {
-  if (e.summary) {
-    return e.summary;
+function snippet(entry, max = 110) {
+  if (entry.summary) {
+    return entry.summary;
   }
-  if (!e.has_text && e.illustration) {
-    return `Illustration: ${e.illustration}`;
+  if (!entry.has_text && entry.illustration) {
+    return `Illustration: ${entry.illustration}`;
   }
-  if (!e.has_text && e.facts?.length) {
-    return e.facts.join(" ");
+  if (!entry.has_text && entry.facts?.length) {
+    return entry.facts.join(" ");
   }
-  if (e.mention) {
+  if (entry.mention) {
     return "Mentioned by name";
   }
-  const t = e.snippet || ""; // the build keeps the first 200 characters of plain text
-  return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, "") + "…" : t;
+  const text = entry.snippet || ""; // the build keeps the first 200 characters of plain text
+  return text.length > max ? text.slice(0, max).replace(/\s+\S*$/, "") + "…" : text;
 }
-function statusBadge(p) {
-  return `<span class="status status-${esc(p.status)}">${esc(STATUS_LABELS[p.status] || label(p.status))}</span>`;
+function statusBadge(place) {
+  return `<span class="status status-${esc(place.status)}">${esc(STATUS_LABELS[place.status] || label(place.status))}</span>`;
 }
-function visitedBadge(p) {
-  return p.visited
-    ? `<span class="visited">Visited${fmtVisited(p.visited) ? " " + esc(fmtVisited(p.visited)) : ""}</span>`
+function visitedBadge(place) {
+  return place.visited
+    ? `<span class="visited">Visited${fmtVisited(place.visited) ? " " + esc(fmtVisited(place.visited)) : ""}</span>`
     : `<span class="not-visited">Not visited yet</span>`;
 }
 function dot(color) {
@@ -221,10 +230,10 @@ function credits(word, names = []) {
   if (!names.length) {
     return "";
   }
-  const linked = names.map((n) =>
-    n.collection && collections[n.collection]
-      ? `<a href="#/illustrations/${esc(n.collection)}">${esc(n.name)}</a>`
-      : esc(n.name),
+  const linked = names.map((credit) =>
+    credit.collection && collections[credit.collection]
+      ? `<a href="#/illustrations/${esc(credit.collection)}">${esc(credit.name)}</a>`
+      : esc(credit.name),
   );
   const list =
     linked.length < 3
@@ -234,24 +243,24 @@ function credits(word, names = []) {
 }
 // A picture with its caption. The inline picture is the small copy the build makes (it.thumb);
 // clicking it opens the full-size one in the large view.
-function figure(it, cls = "") {
-  const g = guides[it.guide];
+function figure(item, cls = "") {
+  const guide = guides[item.guide];
   // The book on one line, then page, material and signatures, so a dot never starts a line.
-  const rest = [esc(pageRef(it.page)), esc(it.material), credits("signed", it.signed)].filter(
+  const rest = [esc(pageRef(item.page)), esc(item.material), credits("signed", item.signed)].filter(
     Boolean,
   );
   const bits = [
-    g ? `<i>${esc(g.short_title)}</i>` : "",
+    guide ? `<i>${esc(guide.short_title)}</i>` : "",
     rest.join(" <span class=sep>·</span> "),
   ].filter(Boolean);
   // Name the place it shows, unless this is that place's own page.
   const where =
-    it.place && places[it.place] && it.place !== currentPlace
-      ? `<br><a href="#/place/${esc(it.place)}">${esc(places[it.place].name)}</a>`
+    item.place && places[item.place] && item.place !== currentPlace
+      ? `<br><a href="#/place/${esc(item.place)}">${esc(places[item.place].name)}</a>`
       : "";
   return `<figure class="illus ${cls}">
-    ${it.src ? zoomable(it) : `<div class="img-missing">Image coming soon</div>`}
-    <figcaption><strong>${esc(it.title)}</strong>${bits.map((b) => "<br>" + b).join("")}${where}</figcaption>
+    ${item.src ? zoomable(item) : `<div class="img-missing">Image coming soon</div>`}
+    <figcaption><strong>${esc(item.title)}</strong>${bits.map((line) => "<br>" + line).join("")}${where}</figcaption>
   </figure>`;
 }
 
@@ -263,20 +272,20 @@ let zoomList = []; // the pictures on the page now showing, in order
 let currentPlace = ""; // the place whose page is showing, if any
 // The picture as a button that opens the large view. 'it' needs src and title; guide, page,
 // material, signatures, stamps and place are shown when there.
-function zoomable(it) {
-  let i = zoomList.findIndex((z) => z.src === it.src);
-  if (i < 0) {
-    const base = it.src
+function zoomable(item) {
+  let index = zoomList.findIndex((shown) => shown.src === item.src);
+  if (index < 0) {
+    const base = item.src
       .split("/")
       .pop()
       .replace(/\.[^.]+$/, "");
     let key = base;
-    for (let n = 2; zoomList.some((z) => z.key === key); n++) {
-      key = `${base}-${n}`;
+    for (let number = 2; zoomList.some((shown) => shown.key === key); number++) {
+      key = `${base}-${number}`;
     }
-    i = zoomList.push({ ...it, key }) - 1;
+    index = zoomList.push({ ...item, key }) - 1;
   }
-  return `<button type="button" class="zoom" data-zoom="${i}" aria-label="${esc(it.title)}: see it larger"><img src="${esc(it.thumb || it.src)}" alt="${esc(it.title)}" loading="lazy"></button>`;
+  return `<button type="button" class="zoom" data-zoom="${index}" aria-label="${esc(item.title)}: see it larger"><img src="${esc(item.thumb || item.src)}" alt="${esc(item.title)}" loading="lazy"></button>`;
 }
 
 let zoomAt = -1,
@@ -293,46 +302,46 @@ function hashWith(key) {
   } else {
     params.delete("view");
   }
-  const q = params.toString();
-  return "#" + (path || "/") + (q ? "?" + q : "");
+  const queryString = params.toString();
+  return "#" + (path || "/") + (queryString ? "?" + queryString : "");
 }
 
-function fillZoom(i) {
-  const it = zoomList[i];
-  const g = guides[it.guide];
-  const pl = it.place && places[it.place];
-  zoomAt = i;
+function fillZoom(index) {
+  const item = zoomList[index];
+  const guide = guides[item.guide];
+  const place = item.place && places[item.place];
+  zoomAt = index;
   const img = $("lb-img");
   img.classList.add("loading");
   img.onload = img.onerror = () => img.classList.remove("loading");
-  img.alt = it.title;
-  img.src = it.src;
-  $("lb-title").textContent = it.title;
+  img.alt = item.title;
+  img.src = item.src;
+  $("lb-title").textContent = item.title;
   const rest = [
-    esc(pageRef(it.page)),
-    esc(it.material),
-    credits("signed", it.signed),
-    credits("stamped", it.stamped),
+    esc(pageRef(item.page)),
+    esc(item.material),
+    credits("signed", item.signed),
+    credits("stamped", item.stamped),
   ].filter(Boolean);
   $("lb-meta").innerHTML = [
-    g
-      ? `${esc(g.author)}, <a href="#/guide/${esc(g.id)}"><i>${esc(g.short_title)}</i></a> (${esc(g.year)})`
+    guide
+      ? `${esc(guide.author)}, <a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a> (${esc(guide.year)})`
       : "",
     rest.join(" <span class=sep>·</span> "),
   ]
     .filter(Boolean)
     .join("<br>");
-  $("lb-actions").innerHTML = pl
-    ? `${it.place !== currentPlace ? `<a class="btn" href="#/place/${esc(it.place)}">See this place: ${esc(pl.name)}</a>` : ""}
-       <a class="btn" href="#/?place=${esc(it.place)}">Show on map</a>`
+  $("lb-actions").innerHTML = place
+    ? `${item.place !== currentPlace ? `<a class="btn" href="#/place/${esc(item.place)}">See this place: ${esc(place.name)}</a>` : ""}
+       <a class="btn" href="#/?place=${esc(item.place)}">Show on map</a>`
     : "";
   const several = zoomList.length > 1;
-  $("lb-count").textContent = several ? `${i + 1} of ${zoomList.length}` : "";
+  $("lb-count").textContent = several ? `${index + 1} of ${zoomList.length}` : "";
   $("lb-prev").hidden = $("lb-next").hidden = !several;
   // Fetch the neighbours now so stepping to them is instant.
-  for (const d of [-1, 1]) {
+  for (const step of [-1, 1]) {
     if (several) {
-      new Image().src = zoomList[(i + d + zoomList.length) % zoomList.length].src;
+      new Image().src = zoomList[(index + step + zoomList.length) % zoomList.length].src;
     }
   }
 }
@@ -340,15 +349,15 @@ function fillZoom(i) {
 // Open the large view at the picture named 'key', or close it when there's none.
 function showZoom(key) {
   const dlg = zoomDlg();
-  const i = key ? zoomList.findIndex((z) => z.key === key) : -1;
-  if (i < 0) {
+  const index = key ? zoomList.findIndex((shown) => shown.key === key) : -1;
+  if (index < 0) {
     zoomPushed = false;
     if (dlg.open) {
       dlg.close();
     }
     return;
   }
-  fillZoom(i);
+  fillZoom(index);
   if (!dlg.open) {
     zoomBackTo = document.activeElement;
     document.body.classList.add("lb-open");
@@ -357,10 +366,10 @@ function showZoom(key) {
   }
 }
 
-function openZoom(i) {
-  history.pushState(null, "", hashWith(zoomList[i].key));
+function openZoom(index) {
+  history.pushState(null, "", hashWith(zoomList[index].key));
   zoomPushed = true;
-  showZoom(zoomList[i].key);
+  showZoom(zoomList[index].key);
 }
 
 function closeZoom() {
@@ -372,13 +381,13 @@ function closeZoom() {
   showZoom("");
 }
 
-function stepZoom(d) {
+function stepZoom(step) {
   if (zoomList.length < 2) {
     return;
   }
-  const i = (zoomAt + d + zoomList.length) % zoomList.length;
-  history.replaceState(null, "", hashWith(zoomList[i].key));
-  fillZoom(i);
+  const index = (zoomAt + step + zoomList.length) % zoomList.length;
+  history.replaceState(null, "", hashWith(zoomList[index].key));
+  fillZoom(index);
 }
 
 function setUpZoom() {
@@ -448,12 +457,12 @@ function setUpZoom() {
     { passive: true },
   );
   dlg.addEventListener("touchend", (ev) => {
-    const t = ev.changedTouches[0];
-    if (!touch || !t) {
+    const endTouch = ev.changedTouches[0];
+    if (!touch || !endTouch) {
       return;
     }
-    const dx = t.clientX - touch.clientX,
-      dy = t.clientY - touch.clientY;
+    const dx = endTouch.clientX - touch.clientX,
+      dy = endTouch.clientY - touch.clientY;
     touch = null;
     if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
       stepZoom(dx < 0 ? 1 : -1);
@@ -476,47 +485,51 @@ const underConstruction = (what = "") =>
 // A place gets a NEW! badge when one of its passages was added in the last 30 days.
 // A new place file on its own, or a name-only mention, doesn't count.
 const NEW_DAYS = 30;
-const hasPassage = (e) => e.has_text || !!e.illustration || e.facts.length > 0;
-const isNew = (p) =>
-  p.entries.some(
-    (e) =>
-      hasPassage(e) &&
-      e.added &&
-      (Date.now() - new Date(e.added + "T12:00:00")) / 864e5 <= NEW_DAYS,
+const hasPassage = (entry) => entry.has_text || !!entry.illustration || entry.facts.length > 0;
+const isNew = (place) =>
+  place.entries.some(
+    (entry) =>
+      hasPassage(entry) &&
+      entry.added &&
+      (Date.now() - new Date(entry.added + "T12:00:00")) / 864e5 <= NEW_DAYS,
   );
 
 // A guide with no entries yet is shown as coming soon.
-const guideStarted = (gid) => DATA.places.some((p) => p.entries.some((e) => e.guide === gid));
+const guideStarted = (gid) =>
+  DATA.places.some((place) => place.entries.some((entry) => entry.guide === gid));
 // How far a guide has been entered: "pp. 9–29", "Complete" or "Not started yet".
-function coverage(g) {
-  if (g.complete) {
+function coverage(guide) {
+  if (guide.complete) {
     return "Complete";
   }
-  const nums = DATA.places.flatMap((p) =>
-    p.entries
-      .filter((e) => e.guide === g.id)
-      .flatMap((e) => (String(e.page).match(/\d+/g) || []).map(Number)),
+  const nums = DATA.places.flatMap((place) =>
+    place.entries
+      .filter((entry) => entry.guide === guide.id)
+      .flatMap((entry) => (String(entry.page).match(/\d+/g) || []).map(Number)),
   );
   if (!nums.length) {
-    return guideStarted(g.id) ? "Started" : "Not started yet";
+    return guideStarted(guide.id) ? "Started" : "Not started yet";
   }
-  const lo = Math.min(...nums),
-    hi = Math.max(...nums);
-  return lo === hi ? `p. ${lo}` : `pp. ${lo}–${hi}`;
+  const lowest = Math.min(...nums),
+    highest = Math.max(...nums);
+  return lowest === highest ? `p. ${lowest}` : `pp. ${lowest}–${highest}`;
 }
 // A link to the scan, opened at the passage's page when the page is a plain number.
-function scanLink(g, page) {
-  if (!g.scan_url) {
+function scanLink(guide, page) {
+  if (!guide.scan_url) {
     return "";
   }
-  const n = /^\s*\d+/.test(String(page)) ? firstNum(page) : 0;
-  const ia = /archive\.org\/details\//.test(g.scan_url);
-  const url = n && ia ? `${g.scan_url.replace(/\/?$/, "/")}page/${n}/` : g.scan_url;
-  const text = n && ia ? `Page ${n} scan ↗` : "Open book scan ↗";
+  const pageNumber = /^\s*\d+/.test(String(page)) ? firstNum(page) : 0;
+  const isArchive = /archive\.org\/details\//.test(guide.scan_url);
+  const url =
+    pageNumber && isArchive
+      ? `${guide.scan_url.replace(/\/?$/, "/")}page/${pageNumber}/`
+      : guide.scan_url;
+  const text = pageNumber && isArchive ? `Page ${pageNumber} scan ↗` : "Open book scan ↗";
   return `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
 }
-const newBadge = (p) =>
-  isNew(p) ? ' <img class="new" src="images/new.gif" alt="New" width="31" height="12">' : "";
+const newBadge = (place) =>
+  isNew(place) ? ' <img class="new" src="images/new.gif" alt="New" width="31" height="12">' : "";
 
 // ---- The map ----------------------------------------------------------------
 
@@ -611,9 +624,9 @@ function renderKey() {
 // ---- Map filters --------------------------------------------------------------
 
 function fillSelect(id, pairs) {
-  const sel = $(id);
+  const select = $(id);
   for (const [value, text] of pairs) {
-    sel.add(new Option(text, value));
+    select.add(new Option(text, value));
   }
 }
 
@@ -652,27 +665,30 @@ function clearCategoryButtons() {
 function setUpFilters() {
   setUpCategoryButtons();
   // Books and kinds with nothing entered yet are listed, greyed out, as coming soon.
-  const kindStarted = (k) => DATA.guides.some((g) => g.kind === k && guideStarted(g.id));
+  const kindStarted = (kind) =>
+    DATA.guides.some((guide) => guide.kind === kind && guideStarted(guide.id));
   fillSelect(
     "f-kind",
-    kindsInUse().map((k) => [k, kindStarted(k) ? k : `${k} (coming soon)`]),
+    kindsInUse().map((kind) => [kind, kindStarted(kind) ? kind : `${kind} (coming soon)`]),
   );
   fillSelect(
     "f-guide",
-    DATA.guides.map((g) => [
-      g.id,
-      `${g.short_title} (${g.year})${guideStarted(g.id) ? "" : " (coming soon)"}`,
+    DATA.guides.map((guide) => [
+      guide.id,
+      `${guide.short_title} (${guide.year})${guideStarted(guide.id) ? "" : " (coming soon)"}`,
     ]),
   );
-  for (const sel of [$("f-kind"), $("f-guide")]) {
-    for (const o of sel.options) {
-      if (o.text.endsWith("(coming soon)")) {
-        o.disabled = true;
+  for (const select of [$("f-kind"), $("f-guide")]) {
+    for (const option of select.options) {
+      if (option.text.endsWith("(coming soon)")) {
+        option.disabled = true;
       }
     }
   }
   // Search hints: three real places with a passage, picked at random each visit.
-  const towns = DATA.places.filter((p) => p.category === "town" && p.entries.some(hasPassage));
+  const towns = DATA.places.filter(
+    (place) => place.category === "town" && place.entries.some(hasPassage),
+  );
   const hints = [];
   while (towns.length && hints.length < 3) {
     hints.push(towns.splice(Math.floor(Math.random() * towns.length), 1)[0].name);
@@ -683,14 +699,14 @@ function setUpFilters() {
   fillSelect("f-status", Object.entries(STATUS_LABELS));
   fillSelect(
     "f-tag",
-    [...new Set(DATA.places.flatMap((p) => p.tags))].sort().map((t) => [t, label(t)]),
+    [...new Set(DATA.places.flatMap((place) => place.tags))].sort().map((tag) => [tag, label(tag)]),
   );
   const decades = [
-    ...new Set(DATA.guides.map((g) => Math.floor(+g.year / 10) * 10).filter(Boolean)),
+    ...new Set(DATA.guides.map((guide) => Math.floor(+guide.year / 10) * 10).filter(Boolean)),
   ].sort();
   fillSelect(
     "f-era",
-    decades.map((d) => [String(d), `${d}s`]),
+    decades.map((decade) => [String(decade), `${decade}s`]),
   );
   // Typing waits for a short pause before redrawing, so long lists don't lag behind the keys.
   let typing;
@@ -719,9 +735,9 @@ function setUpFilters() {
     applyFilters();
   });
   $("list").addEventListener("click", (ev) => {
-    const b = ev.target.closest("button[data-id]");
-    if (b) {
-      showOnMap(b.dataset.id);
+    const button = ev.target.closest("button[data-id]");
+    if (button) {
+      showOnMap(button.dataset.id);
     }
   });
 }
@@ -781,18 +797,20 @@ function matches(place) {
 }
 
 function applyFilters() {
-  const shown = DATA.places.filter(matches).sort((a, b) => a.name.localeCompare(b.name));
+  const shown = DATA.places
+    .filter(matches)
+    .sort((first, second) => first.name.localeCompare(second.name));
   if (cluster) {
     // Only touch the markers that change, and in bulk: redrawing thousands one by one is slow.
-    const want = new Set(shown.map((p) => markers[p.id]));
-    const drop = [...onMap].filter((m) => !want.has(m));
-    const add = [...want].filter((m) => !onMap.has(m));
+    const want = new Set(shown.map((place) => markers[place.id]));
+    const drop = [...onMap].filter((marker) => !want.has(marker));
+    const add = [...want].filter((marker) => !onMap.has(marker));
     if (cluster.removeLayers) {
       cluster.removeLayers(drop);
       cluster.addLayers(add);
     } else {
-      drop.forEach((m) => cluster.removeLayer(m));
-      add.forEach((m) => cluster.addLayer(m));
+      drop.forEach((marker) => cluster.removeLayer(marker));
+      add.forEach((marker) => cluster.addLayer(marker));
     }
     onMap = want;
   }
@@ -803,9 +821,11 @@ function applyFilters() {
   $("more-count").textContent = hiddenOn ? `(${hiddenOn} on)` : "";
   const nGuides = new Set(shown.flatMap(placeGuides)).size;
   // "42 places with passages · 16 mentioned by name · 1 book"
-  const withPassage = shown.filter((p) => p.entries.some(hasPassage)).length;
-  const named = shown.filter((p) => p.entries.length && !p.entries.some(hasPassage)).length;
-  const none = shown.filter((p) => !p.entries.length).length;
+  const withPassage = shown.filter((place) => place.entries.some(hasPassage)).length;
+  const named = shown.filter(
+    (place) => place.entries.length && !place.entries.some(hasPassage),
+  ).length;
+  const none = shown.filter((place) => !place.entries.length).length;
   $("count").innerHTML = [
     named || none ? `${withPassage} with passages` : plural(withPassage, "place"),
     named ? `${named} mentioned by name` : "",
@@ -827,8 +847,8 @@ function applyFilters() {
 }
 
 function showOnMap(id) {
-  const m = markers[id];
-  if (!m || !map) {
+  const marker = markers[id];
+  if (!marker || !map) {
     return;
   }
   if (location.hash.replace(/\?.*/, "") !== "#/") {
@@ -836,11 +856,11 @@ function showOnMap(id) {
     return;
   }
   const open = () => {
-    map.setView(m.getLatLng(), Math.max(map.getZoom(), 8));
-    m.openPopup();
+    map.setView(marker.getLatLng(), Math.max(map.getZoom(), 8));
+    marker.openPopup();
   };
-  if (cluster.zoomToShowLayer && cluster.hasLayer(m)) {
-    cluster.zoomToShowLayer(m, open);
+  if (cluster.zoomToShowLayer && cluster.hasLayer(marker)) {
+    cluster.zoomToShowLayer(marker, open);
   } else {
     open();
   }
@@ -866,17 +886,19 @@ function showMap(params) {
     applyFilters();
   }
   if (!mapFitted) {
-    const pts = DATA.places.map((p) => [p.lat, p.lon]);
-    if (pts.length === 1) {
-      map.setView(pts[0], 8);
-    } else if (pts.length) {
-      map.fitBounds(L.latLngBounds(pts).pad(0.2));
+    const points = DATA.places.map((place) => [place.lat, place.lon]);
+    if (points.length === 1) {
+      map.setView(points[0], 8);
+    } else if (points.length) {
+      map.fitBounds(L.latLngBounds(points).pad(0.2));
     }
     mapFitted = true;
   }
   const visible = DATA.places.filter(matches);
   if (params.get("guide") && visible.length) {
-    map.fitBounds(L.latLngBounds(visible.map((p) => [p.lat, p.lon])).pad(0.2), { maxZoom: 9 });
+    map.fitBounds(L.latLngBounds(visible.map((place) => [place.lat, place.lon])).pad(0.2), {
+      maxZoom: 9,
+    });
   }
   const want = params.get("place");
   if (want && places[want]) {
@@ -970,15 +992,19 @@ function placePage(id) {
   };
 
   // One section per guide; the first is open.
-  const guideSection = ({ g, es }, i) => {
-    const several = es.length > 1;
-    const meta = [`${surname(g.author)}, ${g.year}`, pagesText(es), several ? "" : es[0].section]
+  const guideSection = ({ guide, entries }, i) => {
+    const several = entries.length > 1;
+    const meta = [
+      `${surname(guide.author)}, ${guide.year}`,
+      pagesText(entries),
+      several ? "" : entries[0].section,
+    ]
       .filter(Boolean)
       .map(esc)
       .join(" <span class=sep>·</span> ");
     return `<details class="panel guide-section"${i === 0 ? " open" : ""}>
-      <summary><span class="gs-title"><i>${esc(g.short_title)}</i></span> <span class="gs-meta">${meta}</span></summary>
-      <div class="gs-body">${es.map((e) => entryBlock(e, several)).join("")}</div>
+      <summary><span class="gs-title"><i>${esc(guide.short_title)}</i></span> <span class="gs-meta">${meta}</span></summary>
+      <div class="gs-body">${entries.map((entry) => entryBlock(entry, several)).join("")}</div>
     </details>`;
   };
 
