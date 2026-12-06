@@ -1306,7 +1306,7 @@ function placesPage() {
 // where choices are [value, text] pairs and the first is the default. A menu left with nothing to
 // pick is left out: "All books" plus one book narrows nothing. A menu can say otherwise with
 // useful: true, as the Signed menu does when only some pictures carry its one name.
-function listControls(menus, params, shown, total) {
+function listControls(menus, params, countWords, shown, total) {
   const useful = menus.filter(
     (menu) => menu.useful ?? menu.choices.filter(([value]) => value).length > 1,
   );
@@ -1320,7 +1320,7 @@ function listControls(menus, params, shown, total) {
         .join("")}</select></label>`,
   );
   return `<form class="list-controls" data-address-form>${fields.join("")}</form>
-    <p class="count list-count">${esc(menuWords().count.replace("{shown}", shown).replace("{total}", total))}</p>`;
+    <p class="count list-count">${esc(countWords.replace("{shown}", shown).replace("{total}", total))}</p>`;
 }
 // The choice made in a menu, or its default when the address has none (or an unknown one).
 function chosen(params, menu) {
@@ -1378,7 +1378,13 @@ function guidesPage(params) {
     .filter((guide) => !kind || guide.kind === kind)
     .filter((guide) => !show || (show === "started") === guideStarted(guide.id))
     .sort(GUIDE_ORDER[sort]);
-  const controls = listControls(menus, params, shown.length, plural(DATA.guides.length, "book"));
+  const controls = listControls(
+    menus,
+    params,
+    words.guides_count,
+    shown.length,
+    DATA.guides.length,
+  );
   const lede = `<p class="lede">${esc(words.guides_lede)}</p>`;
   if (!shown.length) {
     return `<h1>Guides</h1>${lede}${controls}<p class="panel">${esc(words.no_match)}</p>`;
@@ -1665,7 +1671,9 @@ function collectionGallery(collection, params) {
       label: words.signed,
       choices: [["", words.anyone], ...signers.map((name) => [name, name])],
       // One name still narrows the list when some pictures are unsigned.
-      useful: signers.length > 1 || items.some((item) => !signerNames(item).length),
+      useful:
+        signers.length > 1 ||
+        (signers.length === 1 && items.some((item) => !signerNames(item).length)),
     },
     {
       name: "shows",
@@ -1684,7 +1692,7 @@ function collectionGallery(collection, params) {
     .filter((item) => !signed || signerNames(item).includes(signed))
     .filter((item) => !shows || (shows === "with") === Boolean(places[item.place]))
     .sort(PICTURE_ORDER[sort]);
-  const controls = listControls(menus, params, shown.length, plural(items.length, "illustration"));
+  const controls = listControls(menus, params, words.pictures_count, shown.length, items.length);
   return controls + (shown.length ? gallery(shown) : `<p>${esc(words.no_match)}</p>`);
 }
 

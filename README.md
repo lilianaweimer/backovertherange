@@ -76,8 +76,8 @@ All the text on the site lives in plain files, so you never need to touch the HT
   ```
 
 - **The Guides page's opening line, and the filter and sort menus** on the Guides page and on each
-  illustrations collection: `list_menus` in `data/site.yml`. In `count`, `{shown}` becomes how many
-  are showing and `{total}` how many there are, such as "18 illustrations". Each `sort_<name>` line
+  illustrations collection: `list_menus` in `data/site.yml`. In `guides_count` and `pictures_count`,
+  `{shown}` becomes how many are showing and `{total}` how many there are. Each `sort_<name>` line
   names one choice in a "Sort by" menu. The full list is in the file; for example:
 
   ```yaml
@@ -86,7 +86,8 @@ All the text on the site lives in plain files, so you never need to touch the HT
       The books on the map. Each guide is in the US public domain and links to a full scan.
     sort_label: Sort by
     sort_year: Year
-    count: Showing {shown} of {total}
+    guides_count: Showing {shown} of {total} books
+    pictures_count: Showing {shown} of {total} illustrations
     no_match: Nothing matches. Try another choice.
   ```
 

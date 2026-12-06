@@ -572,7 +572,8 @@ LIST_MENU_DEFAULTS = {
     "sort_author": "Author",
     "sort_page": "Page",
     "sort_place": "Place",
-    "count": "Showing {shown} of {total}",
+    "guides_count": "Showing {shown} of {total} books",
+    "pictures_count": "Showing {shown} of {total} illustrations",
     "no_match": "Nothing matches. Try another choice.",
 }
 SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": "",

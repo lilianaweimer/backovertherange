@@ -40,7 +40,8 @@ places:
 
 # The Guides page's opening line, and the filter and sort menus on the Guides page and on each
 # illustrations collection.
-# In count, {shown} becomes how many are showing and {total} how many there are, such as "18 illustrations".
+# In guides_count and pictures_count, {shown} becomes how many are showing and {total} how many
+# there are.
 list_menus:
   guides_lede: The books on the map. Each guide is in the US public domain and links to a full scan.
   kind: Kind of book
@@ -63,7 +64,8 @@ list_menus:
   sort_author: Author
   sort_page: Page
   sort_place: Place
-  count: Showing {shown} of {total}
+  guides_count: Showing {shown} of {total} books
+  pictures_count: Showing {shown} of {total} illustrations
   no_match: Nothing matches. Try another choice.
 
 contact_email: hello@backovertherange.com
