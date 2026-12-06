@@ -1303,10 +1303,13 @@ function placesPage() {
 
 // A row of menus for a list. The choices live in the page's address (…?sort=year), so a filtered
 // list can be linked to and the back button undoes a choice. Each menu is { name, label, choices },
-// where choices are [value, text] pairs and the first is the default. A menu with only one real
-// choice is left out ("All books" plus one book has nothing to pick), as is an empty "all" choice.
+// where choices are [value, text] pairs and the first is the default. A menu left with nothing to
+// pick is left out: "All books" plus one book narrows nothing. A menu can say otherwise with
+// useful: true, as the Signed menu does when only some pictures carry its one name.
 function listControls(menus, params, shown, total) {
-  const useful = menus.filter((menu) => menu.choices.filter(([value]) => value).length > 1);
+  const useful = menus.filter(
+    (menu) => menu.useful ?? menu.choices.filter(([value]) => value).length > 1,
+  );
   if (!useful.length) {
     return "";
   }
@@ -1642,7 +1645,9 @@ const PICTURE_ORDER = {
 function collectionGallery(collection, params) {
   const items = collection.items;
   const bookIds = new Set(items.map((item) => item.guide));
-  const signers = [...new Set(items.flatMap((item) => item.signed))].sort();
+  // Each signature is { name, collection }; the menu goes by name.
+  const signerNames = (item) => item.signed.map((credit) => credit.name);
+  const signers = [...new Set(items.flatMap(signerNames))].sort();
   const words = menuWords();
   const menus = [
     {
@@ -1659,6 +1664,8 @@ function collectionGallery(collection, params) {
       name: "signed",
       label: words.signed,
       choices: [["", words.anyone], ...signers.map((name) => [name, name])],
+      // One name still narrows the list when some pictures are unsigned.
+      useful: signers.length > 1 || items.some((item) => !signerNames(item).length),
     },
     {
       name: "shows",
@@ -1674,7 +1681,7 @@ function collectionGallery(collection, params) {
   const [book, signed, shows, sort] = menus.map((menu) => chosen(params, menu));
   const shown = items
     .filter((item) => !book || item.guide === book)
-    .filter((item) => !signed || item.signed.includes(signed))
+    .filter((item) => !signed || signerNames(item).includes(signed))
     .filter((item) => !shows || (shows === "with") === Boolean(places[item.place]))
     .sort(PICTURE_ORDER[sort]);
   const controls = listControls(menus, params, shown.length, plural(items.length, "illustration"));
@@ -1773,6 +1780,7 @@ function route() {
 
   if (!section) {
     document.title = "Back Over the Range";
+    shownPath = null; // so coming back to a list starts at its top
     showMap(params);
     return;
   }
