@@ -66,6 +66,25 @@ All the text on the site lives in plain files, so you never need to touch the HT
     label: Map showing where {place} is
   ```
 
+- **The Places page and the "Sort by" menu** (shared with the map): `places` in `data/site.yml`. In
+  `lede`, `{count}` becomes the number of places and `{map}` becomes a link to the map, worded as
+  `map_link`. `sort_note` shows when "Order in the guide" needs a book picked first.
+
+  ```yaml
+  places:
+    lede:
+      Every place on the map, {count} so far. The filters and sort here are the same ones {map}
+      uses.
+    map_link: the map
+    filter_heading: Filter places
+    sort_label: Sort by
+    sort_name: A to Z
+    sort_guide: Order in the guide
+    sort_region: Region
+    sort_status: Today
+    sort_note: Pick a book above to put the list in that book's page order.
+  ```
+
 - **An illustration collection's intro:** `intro` in `data/illustrations/<collection>.yml`.
 - **Colors and fonts:** the variables at the top of `site/style.css`.
 
@@ -414,6 +433,42 @@ site/images/categories/bridge.svg
 
 The map key and the filter buttons list every category that a place uses, A to Z, with "Other" last,
 so nothing else needs to change.
+
+### Filters and sorting
+
+The map and the Places page share one set of filters and one "Sort by" menu, so a choice made on one
+page still holds on the other. The controls are written once, in `site/index.html` (the
+`filter-panel` and `count-row` blocks), and `site/app.js` moves them onto the Places page when it
+opens and back beside the map when you leave.
+
+- The "Today" menu lists every status in `STATUS_LABELS` with how many places have it, such as
+  "Thriving (12)", so a new status shows up there by itself.
+- "Order in the guide" sorts by each place's first page in the book picked under "Book". With no
+  book picked it uses the only book in the list, or asks you to pick one when there are several.
+- A to Z keeps sub-places indented under their town. When a filter matches a sub-place but not its
+  town, the town still shows, faded, so you can see where the sub-place is. Other sorts list
+  sub-places on their own, with an "In Pueblo" line.
+
+To add a sort, give it a name in `places` in `data/site.yml` (and a default in `PLACES_DEFAULTS` in
+`scripts/build.py`), add it to the list of sorts in `setUpFilters()`, and add a matching branch in
+`sortPlaces()` in `site/app.js`:
+
+```yaml
+# data/site.yml, under places:
+sort_category: Kind of place
+```
+
+```js
+// site/app.js, in setUpFilters()
+["name", "guide", "region", "status", "category"].map((sort) => [sort, words[`sort_${sort}`]]),
+```
+
+```js
+// site/app.js, inside sortPlaces()
+} else if (sort === "category") {
+  sorted.sort((first, second) => first.category.localeCompare(second.category));
+}
+```
 
 ## Finding more guides
 

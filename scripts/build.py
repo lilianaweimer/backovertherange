@@ -538,6 +538,8 @@ def resize_images(folder):
 SITE_WORDS = {
     "gallery": ["place_heading", "collection_heading", "hint", "from_book"],
     "minimap": ["big_map_link", "label"],
+    "places": ["lede", "map_link", "filter_heading", "sort_label", "sort_name", "sort_guide",
+               "sort_region", "sort_status", "sort_note"],
 }
 SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": "",
                  **{name: {key: "" for key in keys} for name, keys in SITE_WORDS.items()}}
