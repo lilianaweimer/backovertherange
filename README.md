@@ -10,7 +10,7 @@ them and builds the map, and GitHub publishes it automatically.
 
 ```
 data/
-  site.yml                         tagline, scrolling marquee, gallery words, contact email, visitor counter
+  site.yml                         tagline, scrolling marquee, gallery and minimap words, contact email, visitor counter
   guides.yml                       one block per guide edition (wood-1889, ingersoll-1885, ...)
   places/colorado/denver-co.md     one file per real place: coordinates, today's status, your notes
                                    (filed by state; multi-state features go in places/regions/)
@@ -54,6 +54,16 @@ All the text on the site lives in plain files, so you never need to touch the HT
     collection_heading: The illustrations
     hint: Click or tap a picture to see it larger.
     from_book: From {book}.
+  ```
+
+- **The words with the small map on place pages** (in the "today" box): `minimap` in
+  `data/site.yml`. `big_map_link` is the link under the map that opens the place on the main map.
+  `label` is what screen readers say for the map; `{place}` becomes the place's name.
+
+  ```yaml
+  minimap:
+    big_map_link: Show on the big map →
+    label: Map showing where {place} is
   ```
 
 - **The Places page and the "Sort by" menu** (shared with the map): `places` in `data/site.yml`. In

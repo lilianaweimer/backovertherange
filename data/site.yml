@@ -23,6 +23,12 @@ gallery:
   hint: Click or tap a picture to see it larger.
   from_book: From {book}.
 
+# The small map in the "today" box on each place page.
+# {place} becomes the place's name (read aloud by screen readers).
+minimap:
+  big_map_link: Show on the big map →
+  label: Map showing where {place} is
+
 # The words on the Places page and in the "Sort by" menu, which the map shares.
 # In lede, {count} becomes the number of places and {map} becomes a link to the map, worded as
 # map_link. sort_note shows when "Order in the guide" needs a book picked first.
