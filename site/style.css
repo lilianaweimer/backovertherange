@@ -170,6 +170,9 @@ img {
 }
 .marquee {
   display: block;
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
   background: var(--ink);
   color: #ffe27a;
   font-family: var(--heading);
@@ -177,10 +180,6 @@ img {
   font-weight: 600;
   padding: 5px 0;
   border-bottom: 3px ridge var(--sage-dark);
-}
-.marquee {
-  overflow: hidden;
-  white-space: nowrap;
 }
 .marquee-track {
   display: inline-flex;
@@ -190,12 +189,16 @@ img {
 .marquee-track span {
   flex: none;
 }
-.marquee:hover .marquee-track,
+/* Pointing at the text holds it still for reading. Only the text counts, not the
+   pause button, so pressing play starts it moving again right away. Phones have no
+   real hover (a tap leaves one stuck), so they rely on the button alone. */
 .marquee.paused .marquee-track {
   animation-play-state: paused;
 }
-.marquee {
-  position: relative;
+@media (hover: hover) {
+  .marquee-track:hover {
+    animation-play-state: paused;
+  }
 }
 /* The small beveled pause button at the right end of the marquee. */
 .marquee-pause {
