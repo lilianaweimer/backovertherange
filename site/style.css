@@ -366,7 +366,9 @@ button.btn {
   margin: 0;
   box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
 }
-.category-buttons {
+/* A row of buttons or tags that wraps onto more lines when it runs out of room. */
+.category-buttons,
+.tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -807,7 +809,9 @@ details summary {
   max-width: 60rem;
   align-items: start;
 }
-.collection-cover {
+/* A framed picture that fills its column. */
+.collection-cover,
+.photo img {
   display: block;
   width: 100%;
   border: 3px ridge var(--rule);
@@ -970,11 +974,6 @@ body.lb-open {
 .photo {
   margin: 0 0 12px;
 }
-.photo img {
-  display: block;
-  width: 100%;
-  border: 3px ridge var(--rule);
-}
 .photo figcaption {
   font-size: 14px;
   color: var(--ink-mute);
@@ -984,11 +983,6 @@ body.lb-open {
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-}
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 .approx {
   font-style: italic;
@@ -1046,7 +1040,9 @@ body.lb-open {
   margin: 0;
 }
 
-.guide-list {
+/* A list without bullets or indent. */
+.guide-list,
+.sub-places {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -1350,11 +1346,6 @@ img.new {
 }
 
 /* Sub-places */
-.sub-places {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
 .sub-places li {
   margin: 0.35em 0;
 }
