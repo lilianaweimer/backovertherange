@@ -9,7 +9,7 @@ These rules apply to anyone changing this repository, people and AI helpers alik
   `p`, `e`, `g`, or `x`. A plain `i` loop index is fine.
 - **Always use braces on `if`.** No single-line `if` statements; use a block.
 - **Fix old code as you touch it.** Some older code still has short names and single-line `if`s. If
-  a PR changes a file, it also fixes those in that file. There is no separate cleanup PR.
+  a PR changes a file, it also fixes those in that file.
 - **Don't repeat yourself.** Anything used more than once becomes a shared function or CSS class. A
   true one-off can stay inline.
 - **Words stay out of code.** Text a reader sees and Lili might want to change goes in
@@ -43,4 +43,3 @@ python3 scripts/build.py
 - **Review loop.** After opening a PR, get a Codex review. Fix its findings, then comment
   `@codex review` again, and repeat until Codex has no major findings. If Codex is unavailable, run
   a fresh Claude review instead, the same way.
-- **Summarize each review** in a short PR comment: found, fixed, and still open.
