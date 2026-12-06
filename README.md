@@ -202,20 +202,19 @@ matching engraving from every book on its own. "H.H." and "H. H." match, and so 
 
 ```yaml
 # data/illustrations/wood-1889.yml
-title: Illustrations in Over the Range
+title: Over the Range to the Golden Gate
 kind: book
 guide: wood-1889 # every item below is from this book
 items:
-  - title: Wagon Wheel Gap
-    file: illustrations/wood-1889/078-wagon-wheel-gap.webp
-    page: 78
-    place: wagon-wheel-gap-co
-    material: wood
-    signed: [Karst, Moran]
-  - title: Manitou Springs and Pike's Peak
+  - title: Over the Range.
+    file: illustrations/wood-1889/000-over-the-range.webp
+    page: frontispiece
+  - title: Manitou Springs and Pike's Peak.
     file: illustrations/wood-1889/024-manitou-pikes-peak.webp
     page: 24
+    place: manitou-springs-co
     stamped: "A. H. Pugh Printing Co., Cincinnati" # quotes, because of the comma
+  # an engraving signed by two people would have: signed: [Karst, Moran]
 ```
 
 ```yaml
