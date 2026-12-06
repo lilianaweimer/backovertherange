@@ -1136,23 +1136,6 @@ function placePage(id) {
       <div class="place-main">
         ${groups.length > 1 ? `<p class="guide-count">In ${groups.length} guides</p>` : ""}
         ${groups.length ? groups.map(guideSection).join("") : `<section class="panel"><p class="meta">No guide entries yet.</p></section>`}
-        <section class="panel today">
-          ${place.photos.length ? place.photos.map((photo) => `<figure class="photo"><img src="${esc(photo.src)}" alt="${esc(photo.caption || place.name)}" loading="lazy">${photo.caption ? `<figcaption>${esc(photo.caption)}</figcaption>` : ""}</figure>`).join("") : ""}
-          <div class="today-layout">
-            <div class="today-text">
-              <h2>Back over the range: today</h2>
-              <p class="badges">${statusBadge(place)} ${visitedBadge(place)}</p>
-              ${place.status_summary ? `<p>${esc(place.status_summary)}</p>` : ""}
-              ${place.status_source ? `<p class="meta status-source">Source: ${esc(place.status_source)}</p>` : ""}
-              ${place.notes_html || ""}
-              ${place.tags.length ? `<p class="tags">${place.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join(" ")}</p>` : ""}
-            </div>
-            <div class="today-map">
-              <div id="minimap" class="minimap" role="img" aria-label="${esc(DATA.site.minimap.label.replace("{place}", place.name))}"></div>
-              <p class="minimap-link"><a href="#/?place=${esc(place.id)}">${esc(DATA.site.minimap.big_map_link)}</a></p>
-            </div>
-          </div>
-        </section>
         ${illus.length ? `<section class="panel"><h2>${esc(DATA.site.gallery.place_heading)}</h2>${gallery(illus)}</section>` : ""}
         ${
           kids.length
@@ -1165,6 +1148,17 @@ function placePage(id) {
         ${pager}
       </div>
       <div class="place-side">
+        <section class="panel today">
+          ${place.photos.length ? place.photos.map((photo) => `<figure class="photo"><img src="${esc(photo.src)}" alt="${esc(photo.caption || place.name)}" loading="lazy">${photo.caption ? `<figcaption>${esc(photo.caption)}</figcaption>` : ""}</figure>`).join("") : ""}
+          <h2>Back over the range: today</h2>
+          <p class="badges">${statusBadge(place)} ${visitedBadge(place)}</p>
+          ${place.status_summary ? `<p>${esc(place.status_summary)}</p>` : ""}
+          ${place.status_source ? `<p class="meta status-source">Source: ${esc(place.status_source)}</p>` : ""}
+          ${place.notes_html || ""}
+          ${place.tags.length ? `<p class="tags">${place.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join(" ")}</p>` : ""}
+          <div id="minimap" class="minimap" role="img" aria-label="${esc(DATA.site.minimap.label.replace("{place}", place.name))}"></div>
+          <p class="minimap-link"><a href="#/?place=${esc(place.id)}">${esc(DATA.site.minimap.big_map_link)}</a></p>
+        </section>
         <section class="panel" id="get-there">
           <h2>Get there</h2>
           <p class="meta">${lat}, ${lon}${place.coords_source ? SEP + esc(place.coords_source) : ""}${place.precision !== "exact" ? `${SEP}<span class="approx">${esc(place.precision)} location</span>` : ""}</p>

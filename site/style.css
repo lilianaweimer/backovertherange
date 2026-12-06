@@ -1558,13 +1558,7 @@ details.more-filters {
   color: #2e6b26;
 }
 
-/* The small map on a place page, beside the text in the "today" box. */
-.today-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
-  gap: 18px;
-  align-items: start;
-}
+/* The small map on a place page, in the "today" box. */
 .minimap {
   height: 240px;
   border: 2px inset #9dbf8e;
@@ -1592,9 +1586,6 @@ details.more-filters {
     0 2px 6px rgb(0 0 0 / 50%);
 }
 @media (max-width: 760px) {
-  .today-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .minimap {
     height: 200px;
   }
