@@ -153,7 +153,10 @@ function visitedBadge(p) {
 function dot(color) {
   return `<span class="dot" style="background:${esc(color)}"></span>`;
 }
-function figure(it, cls = "") {
+// Grids show the small copy the build makes (it.thumb); the lead picture on a collection page
+// shows the full one. linkToFull wraps the picture in a link to the full-size file (not for
+// figures that already sit inside a link).
+function figure(it, cls = "", linkToFull = false) {
   const g = guides[it.guide];
   const bits = [
     g ? `<i>${esc(g.short_title)}</i>` : "",
@@ -161,8 +164,10 @@ function figure(it, cls = "") {
     it.material,
     it.artist,
   ].filter(Boolean);
+  const src = cls === "lead" ? it.src : it.thumb || it.src;
+  const img = `<img src="${esc(src)}" alt="${esc(it.title)}" loading="lazy">`;
   return `<figure class="illus ${cls}">
-    ${it.src ? `<img src="${esc(it.src)}" alt="${esc(it.title)}" loading="lazy">` : `<div class="img-missing">Image coming soon</div>`}
+    ${!it.src ? `<div class="img-missing">Image coming soon</div>` : linkToFull ? `<a href="${esc(it.src)}" target="_blank" rel="noopener" title="Open full size">${img}</a>` : img}
     <figcaption><strong>${esc(it.title)}</strong>${bits.length ? "<br>" + bits.join(" <span class=sep>·</span> ") : ""}</figcaption>
   </figure>`;
 }
@@ -222,7 +227,7 @@ function popupHtml(p) {
     illustrationsFor(p.id).find((it) => it.src) ||
     (e && e.image ? { src: e.image, title: e.illustration || p.name } : null);
   return `<div class="popup">
-    ${illus ? `<figure><img src="${esc(illus.src)}" alt="${esc(illus.title)}"><figcaption>${esc(illus.title)}${illus.artist ? ", engraved by " + esc(illus.artist) : ""}</figcaption></figure>` : ""}
+    ${illus ? `<figure><img src="${esc(illus.thumb || illus.src)}" alt="${esc(illus.title)}"><figcaption>${esc(illus.title)}${illus.artist ? ", engraved by " + esc(illus.artist) : ""}</figcaption></figure>` : ""}
     <strong class="popup-name">${esc(p.name)}</strong>
     ${p.parent ? `<span class="popup-cite">${esc(inParent(p))}</span>` : ""}
     ${
@@ -537,7 +542,7 @@ function placePage(id) {
       <div class="place-main">
         ${groups.length > 1 ? `<p class="guide-count">In ${groups.length} guides</p>` : ""}
         ${groups.length ? groups.map(guideSection).join("") : `<section class="panel"><p class="meta">No guide entries yet.</p></section>`}
-        ${illus.length ? `<section class="illus-row">${illus.map((it) => figure(it)).join("")}</section>` : ""}
+        ${illus.length ? `<section class="illus-row">${illus.map((it) => figure(it, "", true)).join("")}</section>` : ""}
         ${
           kids.length
             ? `<section class="panel"><h2>Places in ${esc(p.name)}</h2>
@@ -787,23 +792,50 @@ function comparePage(params) {
     }`;
 }
 
+// A collection is a book's plates, one artist's work, or an archive's holding.
+const COLLECTION_KINDS = [
+  ["book", "From the books"],
+  ["artist", "By artist"],
+  ["archive", "From archives and libraries"],
+];
+
+// One line on where a collection's pictures come from; a book's links to its guide page.
+function collectionSource(c) {
+  if (!c.source) return "";
+  const g = c.kind === "book" && guides[c.guide];
+  return g ? `<a href="#/guide/${esc(g.id)}">${esc(c.source)}</a>` : esc(c.source);
+}
+
+function collectionCard(c) {
+  const first = c.items.find((it) => it.src) || {};
+  const picture = c.cover_thumb || c.cover || first.thumb || first.src;
+  return `
+      <a class="card" href="#/illustrations/${esc(c.id)}">
+        ${picture ? `<img src="${esc(picture)}" alt="" loading="lazy">` : `<div class="img-missing">Image coming soon</div>`}
+        <h2>${esc(c.title)}</h2>
+        <p class="meta">${[plural(c.items.length, "item"), esc(c.source), esc(c.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
+      </a>`;
+}
+
 function illustrationsPage() {
+  const groups = COLLECTION_KINDS.map(([kind, heading]) => ({
+    heading,
+    collections: DATA.illustrations.filter((c) => c.kind === kind),
+  })).filter((group) => group.collections.length);
+  const showHeadings = groups.length > 1;
   return `
     <h1>Illustrations</h1>
     <p class="lede">Engravings, maps and other illustrations from the guides, grouped by collection. Each illustration is linked to the place it shows, so it also appears on that place’s page and in its map popup.</p>
-    <section class="cards">${
-      DATA.illustrations
+    ${
+      groups
         .map(
-          (c) => `
-      <a class="card" href="#/illustrations/${esc(c.id)}">
-        ${c.cover ? `<img src="${esc(c.cover)}" alt="">` : c.items.find((it) => it.src) ? `<img src="${esc(c.items.find((it) => it.src).src)}" alt="">` : `<div class="img-missing">Image coming soon</div>`}
-        <h2>${esc(c.title)}</h2>
-        <p class="meta">${[plural(c.items.length, "item"), c.holding, c.dates].filter(Boolean).map(esc).join(" <span class=sep>·</span> ")}</p>
-      </a>`,
+          (group) => `
+      ${showHeadings ? `<h2 class="cards-heading">${esc(group.heading)}</h2>` : ""}
+      <section class="cards">${group.collections.map(collectionCard).join("")}</section>`,
         )
-        .join("") || underConstruction("Collections are being added.")
+        .join("") ||
+      `<section class="cards">${underConstruction("Collections are being added.")}</section>`
     }
-    </section>
     <p class="meta">On the map, tick “Only places with illustrations” to see where they are.</p>`;
 }
 
@@ -818,7 +850,7 @@ function collectionPage(id) {
       <div>
         <h1>${esc(c.title)}</h1>
         ${c.intro_html}
-        <p class="meta-line">${[c.holding, c.dates].filter(Boolean).map(esc).join(" <span class=sep>·</span> ")}</p>
+        <p class="meta-line">${[collectionSource(c), c.artist && c.kind === "artist" ? `Engraved by ${esc(c.artist)}` : "", esc(c.dates)].filter(Boolean).join(" <span class=sep>·</span> ")}</p>
       </div>
       ${lead ? figure(lead, "lead") : ""}
     </div>
@@ -838,7 +870,7 @@ function collectionPage(id) {
               .map((it) =>
                 it.place && places[it.place]
                   ? `<a href="#/place/${esc(it.place)}" class="illus-link">${figure(it)}</a>`
-                  : figure(it),
+                  : figure(it, "", true),
               )
               .join("")}</div>`
           : underConstruction("Illustrations are being added.")

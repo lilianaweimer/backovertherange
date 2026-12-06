@@ -781,6 +781,9 @@ details summary {
   margin: 0;
 }
 
+.cards-heading {
+  margin: 22px 0 10px;
+}
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

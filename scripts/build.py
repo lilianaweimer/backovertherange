@@ -44,6 +44,7 @@ IMAGES = SITE / "images"
 CATEGORIES = {"town", "depot", "natural-feature", "building", "resort", "mine", "route", "other"}
 STATUSES = {"extant", "thriving", "transformed", "renamed", "absorbed", "declined", "ghost-town", "gone", "unknown"}
 PRECISIONS = {"exact", "approximate", "unknown"}
+COLLECTION_KINDS = {"book", "artist", "archive"}
 COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 ID_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -420,6 +421,57 @@ def split_out_details(places):
 
 
 MAX_IMAGE = 1600  # pixels on the long side; bigger photos and scans are shrunk in the published copy
+THUMB_SIZE = 720  # pixels on the long side for the small copies used in grids, cards and map popups
+THUMB_CACHE = ROOT / ".cache" / "thumbs"  # finished thumbnails are kept here so rebuilds are quick
+
+
+def make_thumbnails(collections):
+    """Write a small copy of every illustration (and collection cover) to dist/images/thumbs/,
+    and record it as 'thumb' next to 'src'. Grids and popups use the thumb; the full picture
+    is a click away. Without Pillow, or for small pictures, the thumb is just the original."""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        print("Note: Pillow isn't installed, so grids use the full-size images.")
+        Image = None
+
+    def thumb_for(src):
+        if not src:
+            return ""
+        if Image is None:
+            return src
+        relative = Path(src[len("images/"):])  # src is "images/<folder>/<file>"
+        source = IMAGES / relative
+        cached = THUMB_CACHE / relative.with_suffix(".webp")
+        target_rel = "images/thumbs/" + str(relative.with_suffix(".webp"))
+        try:
+            if not cached.is_file() or cached.stat().st_mtime < source.stat().st_mtime:
+                with Image.open(source) as im:
+                    if max(im.size) <= THUMB_SIZE:
+                        return src  # already small; no point making a copy
+                    im = ImageOps.exif_transpose(im)
+                    im.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.LANCZOS)
+                    cached.parent.mkdir(parents=True, exist_ok=True)
+                    im.convert("RGB").save(cached, "WEBP", quality=72, method=6)
+            published = DIST / target_rel
+            published.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(cached, published)
+            return target_rel
+        except OSError as err:
+            print(f"Note: couldn't make a thumbnail of {source.name}: {err}")
+            return src
+
+    made = 0
+    for c in collections:
+        c["cover_thumb"] = thumb_for(c["cover"])
+        made += c["cover_thumb"] != c["cover"]
+        for it in c["items"]:
+            if it["home"] != c["id"]:
+                continue  # gathered from another collection; the same dict is already done
+            it["thumb"] = thumb_for(it["src"])
+            made += it["thumb"] != it["src"]
+    if made:
+        print(f"Thumbnails ready for {made} image(s) (up to {THUMB_SIZE}px, in images/thumbs/).")
 
 
 def resize_images(folder):
@@ -527,6 +579,20 @@ def load_illustrations(guides, places):
         if default_guide and default_guide not in guides:
             problem(path, f"guide '{default_guide}' is not in data/guides.yml.")
             default_guide = ""
+        # Likewise an artist's file can name the engraver once for every item.
+        default_artist = plain(raw.get("artist"))
+        # kind: book (one guide's plates), artist (one engraver's work), archive (a library's holding).
+        kind = plain(raw.get("kind")) or ("book" if default_guide else "artist" if default_artist else "archive")
+        if kind not in COLLECTION_KINDS:
+            problem(path, f"'kind' should be one of {', '.join(sorted(COLLECTION_KINDS))}, not '{kind}'.")
+            kind = "archive"
+        if raw.get("holding") is not None:
+            problem(path, "'holding:' was renamed 'source:' (one line on where the pictures come from).")
+        # source: one line on where the pictures come from. A book's is filled in from the guide.
+        source = plain(raw.get("source"))
+        if not source and kind == "book" and default_guide:
+            g = guides[default_guide]
+            source = f"{g['author']}, {g['short_title']} ({g['year']})"
         items = []
         for i, it in enumerate(raw.get("items") or [], start=1):
             if not isinstance(it, dict) or not plain(it.get("title")):
@@ -546,14 +612,17 @@ def load_illustrations(guides, places):
                 "page": plain(it.get("page")),
                 "place": pid,
                 "material": plain(it.get("material")),
-                "artist": plain(it.get("artist")),
+                "artist": plain(it.get("artist")) or default_artist,
                 "home": cid,
                 "also_in": [c for c in as_list(it.get("also_in")) if c != cid],
             })
         collections.append({
             "id": cid,
             "title": plain(raw.get("title")),
-            "holding": plain(raw.get("holding")),
+            "kind": kind,
+            "source": source,
+            "guide": default_guide,
+            "artist": default_artist,
             "dates": plain(raw.get("dates")),
             "intro_html": to_html(plain(raw.get("intro"))),
             "cover": check_image(path, raw.get("cover")),
@@ -634,6 +703,7 @@ def main():
     if DIST.exists():
         shutil.rmtree(DIST)
     shutil.copytree(SITE, DIST)
+    make_thumbnails(collections)
     out = {
         "built": datetime.date.today().isoformat(),
         "updated": last_updated(),
