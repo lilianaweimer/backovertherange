@@ -15,6 +15,14 @@ marquee:
   - Every quote straight from a guide
   - Know of a public-domain guide I should include? Write in!
 
+# The words around the picture galleries on place pages and collection pages.
+# {book} becomes the book's title, in italics, when every picture comes from one book.
+gallery:
+  place_heading: Illustrations
+  collection_heading: The illustrations
+  hint: Click or tap a picture to see it larger.
+  from_book: From {book}.
+
 contact_email: hello@backovertherange.com
 
 # Visitor counter (GoatCounter, free, no cookies).

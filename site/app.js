@@ -272,11 +272,15 @@ function figure(item, showBook = true) {
 // A grid of pictures, each opening the large view; used on place pages and collection pages.
 // When every picture comes from one book, the book is named once above the grid instead of
 // under each picture.
+// Its words come from gallery: in data/site.yml.
 function gallery(items) {
+  const words = DATA.site.gallery;
   const bookIds = new Set(items.map((item) => item.guide));
   const oneBook = bookIds.size === 1 ? guides[items[0].guide] : null;
-  const from = oneBook ? `From <i>${esc(oneBook.short_title)}</i>. ` : "";
-  return `<p class="meta">${from}Click or tap a picture to see it larger.</p>
+  const from = oneBook
+    ? esc(words.from_book).replace("{book}", `<i>${esc(oneBook.short_title)}</i>`) + " "
+    : "";
+  return `<p class="meta">${from}${esc(words.hint)}</p>
     <div class="illus-grid">${items.map((item) => figure(item, !oneBook)).join("")}</div>`;
 }
 
@@ -1069,7 +1073,7 @@ function placePage(id) {
       <div class="place-main">
         ${groups.length > 1 ? `<p class="guide-count">In ${groups.length} guides</p>` : ""}
         ${groups.length ? groups.map(guideSection).join("") : `<section class="panel"><p class="meta">No guide entries yet.</p></section>`}
-        ${illus.length ? `<section class="panel"><h2>Illustrations</h2>${gallery(illus)}</section>` : ""}
+        ${illus.length ? `<section class="panel"><h2>${esc(DATA.site.gallery.place_heading)}</h2>${gallery(illus)}</section>` : ""}
         ${
           kids.length
             ? `<section class="panel"><h2>Places in ${esc(place.name)}</h2>
@@ -1435,7 +1439,7 @@ function collectionPage(id) {
       ${collection.cover ? `<img class="collection-cover" src="${esc(collection.cover)}" alt="">` : ""}
     </div>
     <section class="panel">
-      <h2>The illustrations</h2>
+      <h2>${esc(DATA.site.gallery.collection_heading)}</h2>
       ${collection.items.length ? gallery(collection.items) : underConstruction("Coming soon.")}
     </section>
     ${
