@@ -38,6 +38,34 @@ places:
   sort_status: Today
   sort_note: Pick a book above to put the list in that book's page order.
 
+# The Guides page's opening line, and the filter and sort menus on the Guides page and on each
+# illustrations collection.
+# In count, {shown} becomes how many are showing and {total} how many there are, such as "18 illustrations".
+list_menus:
+  guides_lede: The books on the map. Each guide is in the US public domain and links to a full scan.
+  kind: Kind of book
+  all_kinds: All kinds
+  show: Show
+  all_books: All books
+  on_map: On the map
+  coming_soon: Coming soon
+  book: Book
+  signed: Signed
+  anyone: Anyone
+  shows: Shows
+  any: Any
+  a_place: A place
+  no_place: No place
+  sort_label: Sort by
+  sort_kind: Kind of book
+  sort_year: Year
+  sort_title: Title
+  sort_author: Author
+  sort_page: Page
+  sort_place: Place
+  count: Showing {shown} of {total}
+  no_match: Nothing matches. Try another choice.
+
 contact_email: hello@backovertherange.com
 
 # Visitor counter (GoatCounter, free, no cookies).

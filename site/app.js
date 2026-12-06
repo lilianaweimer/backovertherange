@@ -45,6 +45,9 @@ const pageRef = (page) => {
   }
   return (/[-–,]/.test(text) ? "pp. " : "p. ") + text.replace("-", "–");
 };
+// One <option> of a menu, chosen when its value is the selected one.
+const optionTag = (value, text, selected) =>
+  `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(text)}</option>`;
 const surname = (author) => String(author).trim().split(/\s+/).pop();
 const firstNum = (page) => parseInt(String(page), 10) || 0;
 const plural = (count, one, many = one + "s") => `${count} ${count === 1 ? one : many}`;
@@ -1296,26 +1299,101 @@ function placesPage() {
     ${DATA.places.length ? "" : underConstruction("Places are being added.")}`;
 }
 
-function guidesPage() {
-  const byKind = {};
-  for (const guide of DATA.guides) {
-    (byKind[guide.kind] ||= []).push(guide);
+// ---- Filter and sort menus for shorter lists ---------------------------------------
+
+// A row of menus for a list. The choices live in the page's address (…?sort=year), so a filtered
+// list can be linked to and the back button undoes a choice. Each menu is { name, label, choices },
+// where choices are [value, text] pairs and the first is the default. A menu with only one real
+// choice is left out ("All books" plus one book has nothing to pick), as is an empty "all" choice.
+function listControls(menus, params, shown, total) {
+  const useful = menus.filter((menu) => menu.choices.filter(([value]) => value).length > 1);
+  if (!useful.length) {
+    return "";
   }
-  return `
-    <h1>Guides</h1>
-    <p class="lede">The books on the map, by kind. Each guide is in the US public domain and links to a full scan.</p>
+  const fields = useful.map(
+    (menu) =>
+      `<label class="field">${esc(menu.label)}<select name="${esc(menu.name)}">${menu.choices
+        .map(([value, text]) => optionTag(value, text, chosen(params, menu)))
+        .join("")}</select></label>`,
+  );
+  return `<form class="list-controls" data-address-form>${fields.join("")}</form>
+    <p class="count list-count">${esc(menuWords().count.replace("{shown}", shown).replace("{total}", total))}</p>`;
+}
+// The choice made in a menu, or its default when the address has none (or an unknown one).
+function chosen(params, menu) {
+  const value = params.get(menu.name) || "";
+  return menu.choices.some(([choice]) => choice === value) ? value : menu.choices[0][0];
+}
+
+// The words for these menus come from list_menus in data/site.yml.
+const menuWords = () => DATA.site.list_menus;
+// A "Sort by" menu offering these sorts, each named by sort_<name> in list_menus.
+function sortMenu(sorts) {
+  const words = menuWords();
+  return {
+    name: "sort",
+    label: words.sort_label,
+    choices: sorts.map((sort) => [sort, words[`sort_${sort}`]]),
+  };
+}
+// "Over the Range" sorts under O: a leading "The" or "A" doesn't count.
+const sortTitle = (guide) => guide.short_title.replace(/^(the|a|an)\s+/i, "");
+const GUIDE_ORDER = {
+  kind: (first, second) => first.year - second.year,
+  year: (first, second) => first.year - second.year,
+  title: (first, second) => sortTitle(first).localeCompare(sortTitle(second)),
+  author: (first, second) => surname(first.author).localeCompare(surname(second.author)),
+};
+
+function guideItem(guide, showKind) {
+  return `<li>
+    ${dot(guideColor(guide))}${guideLink(guide)}, ${esc(guide.author)}, ${esc(guide.year)}
+    <span class="meta">${SEP}${dotted([showKind ? esc(guide.kind) : "", guideStarted(guide.id) ? plural(placesIn(guide.id).length, "place") : esc(menuWords().coming_soon), esc(guide.covers)])}</span></li>`;
+}
+
+function guidesPage(params) {
+  const words = menuWords();
+  const menus = [
+    {
+      name: "kind",
+      label: words.kind,
+      choices: [["", words.all_kinds], ...kindsInUse().map((kind) => [kind, kind])],
+    },
+    {
+      name: "show",
+      label: words.show,
+      choices: [
+        ["", words.all_books],
+        ["started", words.on_map],
+        ["coming", words.coming_soon],
+      ],
+    },
+    sortMenu(["kind", "year", "title", "author"]),
+  ];
+  const [kind, show, sort] = menus.map((menu) => chosen(params, menu));
+  const shown = DATA.guides
+    .filter((guide) => !kind || guide.kind === kind)
+    .filter((guide) => !show || (show === "started") === guideStarted(guide.id))
+    .sort(GUIDE_ORDER[sort]);
+  const controls = listControls(menus, params, shown.length, plural(DATA.guides.length, "book"));
+  const lede = `<p class="lede">${esc(words.guides_lede)}</p>`;
+  if (!shown.length) {
+    return `<h1>Guides</h1>${lede}${controls}<p class="panel">${esc(words.no_match)}</p>`;
+  }
+  if (sort !== "kind") {
+    return `<h1>Guides</h1>${lede}${controls}
+      <section class="panel"><ul class="guide-list">${shown.map((guide) => guideItem(guide, true)).join("")}</ul></section>`;
+  }
+  return `<h1>Guides</h1>${lede}${controls}
     ${kindsInUse()
+      .filter((bookKind) => shown.some((guide) => guide.kind === bookKind))
       .map(
-        (kind) => `
+        (bookKind) => `
       <section class="panel">
-        <h2>${esc(kind)}</h2>
-        <ul class="guide-list">${byKind[kind]
-          .sort((first, second) => first.year - second.year)
-          .map(
-            (guide) => `<li>
-          ${dot(guideColor(guide))}${guideLink(guide)}, ${esc(guide.author)}, ${esc(guide.year)}
-          <span class="meta">${SEP}${guideStarted(guide.id) ? plural(placesIn(guide.id).length, "place") : "Coming soon"}${guide.covers ? SEP + esc(guide.covers) : ""}</span></li>`,
-          )
+        <h2>${esc(bookKind)}</h2>
+        <ul class="guide-list">${shown
+          .filter((guide) => guide.kind === bookKind)
+          .map((guide) => guideItem(guide, false))
           .join("")}</ul>
       </section>`,
       )
@@ -1409,12 +1487,10 @@ function comparePage(params) {
     ),
   ].sort();
   const tags = [...new Set(DATA.places.flatMap((place) => place.tags))].sort();
-  const option = (value, text, selected) =>
-    `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(text)}</option>`;
   const guideOptions = (selected) =>
     DATA.guides
       .map((guide) =>
-        option(
+        optionTag(
           guide.id,
           `${surname(guide.author)}, ${guide.short_title} (${guide.year})`,
           selected,
@@ -1461,11 +1537,11 @@ function comparePage(params) {
   return `
     <h1>Then and now</h1>
     <p class="lede">Line the guides up against each other and against today. Every row links to the full entry.</p>
-    <form class="compare-form" id="compare-form">
+    <form class="compare-form" id="compare-form" data-address-form>
       <label class="field">Compare <select name="a">${guideOptions(guideA)}</select></label>
-      <label class="field">with <select name="b">${option("today", "Today", guideB)}${guideOptions(guideB)}</select></label>
-      <label class="field">Places <select name="region">${option("", "Everywhere", region)}${regions.map((regionName) => option(regionName, regionName, region)).join("")}</select></label>
-      <label class="field">Theme <select name="tag">${option("", "Any theme", tag)}${tags.map((tagName) => option(tagName, label(tagName), tag)).join("")}</select></label>
+      <label class="field">with <select name="b">${optionTag("today", "Today", guideB)}${guideOptions(guideB)}</select></label>
+      <label class="field">Places <select name="region">${optionTag("", "Everywhere", region)}${regions.map((regionName) => optionTag(regionName, regionName, region)).join("")}</select></label>
+      <label class="field">Theme <select name="tag">${optionTag("", "Any theme", tag)}${tags.map((tagName) => optionTag(tagName, label(tagName), tag)).join("")}</select></label>
     </form>
     ${
       firstGuide
@@ -1552,7 +1628,60 @@ function illustrationsPage() {
     <p class="meta">On the map, tick “Only places with illustrations” to see where they are.</p>`;
 }
 
-function collectionPage(id) {
+const bookOrder = (item) => DATA.guides.findIndex((guide) => guide.id === item.guide);
+// Where a picture's place sorts: by name, with pictures of no place last.
+const placeSortName = (item) => places[item.place]?.name || "\uffff";
+const PICTURE_ORDER = {
+  page: (first, second) =>
+    bookOrder(first) - bookOrder(second) || firstNum(first.page) - firstNum(second.page),
+  title: (first, second) => first.title.localeCompare(second.title),
+  place: (first, second) => placeSortName(first).localeCompare(placeSortName(second)),
+};
+
+// A collection's pictures, with menus to narrow them by book, signature, and place, and to sort.
+function collectionGallery(collection, params) {
+  const items = collection.items;
+  const bookIds = new Set(items.map((item) => item.guide));
+  const signers = [...new Set(items.flatMap((item) => item.signed))].sort();
+  const words = menuWords();
+  const menus = [
+    {
+      name: "book",
+      label: words.book,
+      choices: [
+        ["", words.all_books],
+        ...DATA.guides
+          .filter((guide) => bookIds.has(guide.id))
+          .map((guide) => [guide.id, guide.short_title]),
+      ],
+    },
+    {
+      name: "signed",
+      label: words.signed,
+      choices: [["", words.anyone], ...signers.map((name) => [name, name])],
+    },
+    {
+      name: "shows",
+      label: words.shows,
+      choices: [
+        ["", words.any],
+        ["with", words.a_place],
+        ["without", words.no_place],
+      ],
+    },
+    sortMenu(["page", "title", "place"]),
+  ];
+  const [book, signed, shows, sort] = menus.map((menu) => chosen(params, menu));
+  const shown = items
+    .filter((item) => !book || item.guide === book)
+    .filter((item) => !signed || item.signed.includes(signed))
+    .filter((item) => !shows || (shows === "with") === Boolean(places[item.place]))
+    .sort(PICTURE_ORDER[sort]);
+  const controls = listControls(menus, params, shown.length, plural(items.length, "illustration"));
+  return controls + (shown.length ? gallery(shown) : `<p>${esc(words.no_match)}</p>`);
+}
+
+function collectionPage(id, params) {
   const collection = collections[id];
   if (!collection) {
     return notFound("No collection with that id.");
@@ -1572,7 +1701,7 @@ function collectionPage(id) {
     </div>
     <section class="panel">
       <h2>${esc(DATA.site.gallery.collection_heading)}</h2>
-      ${collection.items.length ? gallery(collection.items) : underConstruction("Coming soon.")}
+      ${collection.items.length ? collectionGallery(collection, params) : underConstruction("Coming soon.")}
     </section>
     ${
       books.length
@@ -1603,6 +1732,7 @@ function notFound(message = "") {
 // ---- Router -------------------------------------------------------------------------
 
 let shownBase = null; // the page now drawn, without ?view=
+let shownPath = null; // the same, without any ?choices
 function route() {
   const raw = location.hash.replace(/^#\/?/, "");
   const [path, query = ""] = raw.split("?");
@@ -1677,7 +1807,7 @@ function route() {
       title = "Places";
       break;
     case "guides":
-      html = guidesPage();
+      html = guidesPage(params);
       title = "Guides";
       break;
     case "guide":
@@ -1689,7 +1819,7 @@ function route() {
       title = "Compare";
       break;
     case "illustrations":
-      html = id ? collectionPage(id) : illustrationsPage();
+      html = id ? collectionPage(id, params) : illustrationsPage();
       title = id ? collections[id]?.title : "Illustrations";
       break;
     case "about":
@@ -1712,12 +1842,14 @@ function route() {
   // Jump to a section (#/about/contact, #/place/x/get-there) or to the top.
   const target = section === "place" ? sub : id;
   const element = target && $(target);
+  // A new filter or sort on the same page keeps your place on it.
   if (element && section !== "illustrations") {
     element.scrollIntoView({ block: "start" });
-  } else {
+  } else if (path !== shownPath) {
     window.scrollTo(0, 0);
   }
   shownBase = base;
+  shownPath = path;
   showZoom(view);
 }
 
@@ -1762,9 +1894,11 @@ document.addEventListener("click", (event) => {
   }
 });
 document.addEventListener("change", (event) => {
-  const form = event.target.closest("#compare-form");
+  // Forms whose choices live in the page's address: changing one opens the same page with them.
+  const form = event.target.closest("form[data-address-form]");
   if (form) {
-    location.hash = "#/compare?" + new URLSearchParams(new FormData(form)).toString();
+    const choices = [...new FormData(form)].filter(([, value]) => value);
+    location.hash = location.hash.split("?")[0] + "?" + new URLSearchParams(choices).toString();
   }
 });
 

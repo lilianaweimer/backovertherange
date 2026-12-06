@@ -550,8 +550,34 @@ PLACES_DEFAULTS = {
     "sort_status": "Today",
     "sort_note": "Pick a book above to put the list in that book's page order.",
 }
+LIST_MENU_DEFAULTS = {
+    "guides_lede": "The books on the map. Each guide is in the US public domain and links to a full scan.",
+    "kind": "Kind of book",
+    "all_kinds": "All kinds",
+    "show": "Show",
+    "all_books": "All books",
+    "on_map": "On the map",
+    "coming_soon": "Coming soon",
+    "book": "Book",
+    "signed": "Signed",
+    "anyone": "Anyone",
+    "shows": "Shows",
+    "any": "Any",
+    "a_place": "A place",
+    "no_place": "No place",
+    "sort_label": "Sort by",
+    "sort_kind": "Kind of book",
+    "sort_year": "Year",
+    "sort_title": "Title",
+    "sort_author": "Author",
+    "sort_page": "Page",
+    "sort_place": "Place",
+    "count": "Showing {shown} of {total}",
+    "no_match": "Nothing matches. Try another choice.",
+}
 SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": "",
-                 "gallery": GALLERY_DEFAULTS, "places": PLACES_DEFAULTS}
+                 "gallery": GALLERY_DEFAULTS, "places": PLACES_DEFAULTS,
+                 "list_menus": LIST_MENU_DEFAULTS}
 
 
 def words(fields, path, name, defaults):
@@ -590,6 +616,7 @@ def load_site_settings():
         "contact_email": plain(fields.get("contact_email")),
         "gallery": words(fields, path, "gallery", GALLERY_DEFAULTS),
         "places": words(fields, path, "places", PLACES_DEFAULTS),
+        "list_menus": words(fields, path, "list_menus", LIST_MENU_DEFAULTS),
     }
 
 
