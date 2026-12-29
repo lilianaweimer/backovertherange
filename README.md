@@ -542,7 +542,6 @@ citing:
   footer: Data {license}
   footer_link: Cite or download
   about_section: using-and-citing-this-data # the About section the links open
-  no_license: a license still to be chosen # on About when license is empty
   dataset_citation: "Back Over the Range. Dataset, version {version}. {address}"
   dataset_notes: Quotes are transcribed from public-domain guides; ...
 ```
@@ -552,13 +551,15 @@ has the section named in `about_section`. On About, `{{dataset_citation}}` and `
 links to the files) are filled in too, so the project citation and file names are written once. The
 check also stops a `url` that doesn't start with `https://`, and a `license_url` with no `license`.
 Leave `license` empty to hide the license line in the footer and the "Free to reuse" line under each
-citation.
+citation; the check then also asks you to take the reuse paragraph (the one with `{{license}}`) out
+of `content/about.md`, so About doesn't offer the data under no license.
 
 Each build also writes `dist/downloads/`: the same data as one JSON file and three CSV files
-(guides, places, and entries), without site-only fields like colors and photos. In the CSV files, a
-list becomes one cell with items split by semicolons, and true/false becomes yes/no. Quotes lose the
-line wrapping of the entry files, so each paragraph is one line; blank lines between paragraphs, and
-line breaks made with two trailing spaces, are kept.
+(guides, places, and entries), without site-only fields like colors and photos. Places include their
+notes (the text below the second `---`). In the CSV files, a list becomes one cell with items split
+by semicolons, and true/false becomes yes/no. Quotes lose the line wrapping of the entry files, so
+each paragraph is one line; blank lines between paragraphs, and line breaks made with two trailing
+spaces, are kept.
 
 ## Finding more guides
 

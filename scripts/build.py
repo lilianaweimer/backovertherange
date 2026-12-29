@@ -288,6 +288,7 @@ def load_places():
             "photos": load_photos(path, fields.get("photos")),
             "tags": [tag.lower() for tag in as_list(fields.get("tags"))],
             "notes_html": to_html(body),
+            "notes_md": unwrap_lines(body),  # for the downloads only; dropped from data.json
             "read_more": read_more(path, fields.get("read_more"), ""),
             "entries": [],
             "_path": path,
@@ -542,8 +543,7 @@ def resize_images(folder):
 # themselves live only in site.yml, so they are edited in one place.
 SITE_WORDS = {
     "citing": ["heading", "citation", "copy_button", "copy_prompt", "reuse", "details_link", "footer",
-               "footer_link", "dataset_citation", "dataset_notes", "title", "copied", "no_license",
-               "about_section"],
+               "footer_link", "dataset_citation", "dataset_notes", "title", "copied", "about_section"],
     "gallery": ["place_heading", "collection_heading", "hint", "from_book"],
     "minimap": ["big_map_link", "label"],
     "places": ["lede", "map_link", "filter_heading", "sort_label", "sort_name", "sort_guide",
@@ -787,6 +787,9 @@ def load_pages(site, guides):
         text = path.read_text(encoding="utf-8").strip()
         text = text.replace("{{contact_email}}", site["contact_email"])
         text = text.replace("{{guides}}", guide_list_markdown(guides))
+        if "{{license}}" in text and not site["license"]:
+            problem(path, "this page uses {{license}}, but license is empty in data/site.yml. Name the "
+                          "license there, or take out the paragraph that offers the data for reuse.")
         text = fill_citing_placeholders(text, site, last_updated())
         pages[name] = page_html(text)
     section = site["citing"]["about_section"]
@@ -798,9 +801,8 @@ def load_pages(site, guides):
 
 def fill_citing_placeholders(text, site, version):
     """{{license}}, {{site_url}}, {{updated}}, {{dataset_citation}}, and {{downloads}} in a page's text."""
-    words = site["citing"]
     license_md = f"[{site['license']}]({site['license_url']})" if site["license_url"] else site["license"]
-    text = text.replace("{{license}}", license_md or words["no_license"])
+    text = text.replace("{{license}}", license_md)
     text = text.replace("{{dataset_citation}}", dataset_citation(site, version))
     text = text.replace("{{downloads}}", downloads_markdown())
     return text.replace("{{site_url}}", site["url"]).replace("{{updated}}", version)
@@ -842,7 +844,7 @@ def csv_text(header, rows):
 GUIDE_FIELDS = ["id", "title", "short_title", "author", "year", "first_published", "publisher", "kind",
                 "scan_url", "hathitrust_url", "covers"]
 PLACE_FIELDS = ["id", "name", "parent", "region", "lat", "lon", "precision", "coords_source", "category",
-                "status", "status_summary", "former_names", "tags", "visited"]
+                "status", "status_summary", "former_names", "tags", "visited", "notes"]
 ENTRY_FIELDS = ["place", "guide", "name_in_guide", "page", "section", "summary", "mention", "quote",
                 "illustration", "facts"]
 
@@ -864,7 +866,8 @@ def write_downloads(site, guides, places, version, folder):
     out_guides = [{field: guide[field] for field in GUIDE_FIELDS} for guide in guides.values()]
     out_places, out_entries = [], []
     for place in places.values():
-        out_places.append({field: place[field] for field in PLACE_FIELDS})
+        out_places.append({field: place[field] for field in PLACE_FIELDS if field != "notes"}
+                          | {"notes": place["notes_md"]})
         for entry in place["entries"]:
             out_entries.append({
                 "place": place["id"],
@@ -927,6 +930,7 @@ def main():
     for place in places.values():
         for entry in place["entries"]:
             entry.pop("quote_md", None)
+        place.pop("notes_md", None)
     make_thumbnails(collections)
     out = {
         "built": datetime.date.today().isoformat(),

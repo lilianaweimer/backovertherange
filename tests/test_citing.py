@@ -15,7 +15,6 @@ import build  # noqa: E402
 
 CITING = {key: f"<{key}>" for key in build.SITE_WORDS["citing"]}
 CITING["dataset_citation"] = "Back Over the Range. Dataset, version {version}. {address}"
-CITING["no_license"] = "a license still to be chosen"
 
 
 def site(**changes):
@@ -30,7 +29,7 @@ def guide():
 
 def place(place_id, entries=()):
     fields = {field: "" for field in build.PLACE_FIELDS}
-    fields.update({"id": place_id, "former_names": [], "tags": [], "entries": list(entries)})
+    fields.update({"id": place_id, "former_names": [], "tags": [], "entries": list(entries), "notes_md": ""})
     return fields
 
 
@@ -149,6 +148,12 @@ class DownloadsTest(unittest.TestCase):
         data = self.write({}, license="")
         self.assertEqual(data["about"]["license"], "")
 
+    def test_place_notes_are_kept_without_html(self):
+        noted = place("glade-co")
+        noted["notes_md"] = "Estimated halfway between *two* stations."
+        data = self.write({"glade-co": noted})
+        self.assertEqual(data["places"][0]["notes"], "Estimated halfway between *two* stations.")
+
     def test_site_only_fields_stay_out(self):
         colored = place("denver-co", [entry(quote_md="Denver.", quote_html="<p>Denver.</p>")])
         colored["photos"] = [{"file": "denver.jpg"}]
@@ -174,8 +179,19 @@ class AboutPageTest(unittest.TestCase):
         linked = self.fill("{{license}}", license_url="https://creativecommons.org/licenses/by/4.0/")
         self.assertEqual(linked, "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)")
 
-    def test_no_license_uses_the_words_from_site_yml(self):
-        self.assertEqual(self.fill("{{license}}", license=""), "a license still to be chosen")
+    def test_no_license_while_about_offers_reuse_is_reported(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (folder / "content").mkdir()
+        (folder / "content" / "about.md").write_text("## Using and citing this data\n\nUnder {{license}}.\n")
+        (folder / "content" / "learn-more.md").write_text("# Learn more\n")
+        saved = build.ROOT, build.CONTENT
+        build.ROOT, build.CONTENT = folder, folder / "content"
+        self.addCleanup(lambda: (setattr(build, "ROOT", saved[0]), setattr(build, "CONTENT", saved[1])))
+        build.problems.clear()
+        self.addCleanup(build.problems.clear)
+        settings = site(license="", contact_email="", citing=CITING | {"about_section": "using-and-citing-this-data"})
+        build.load_pages(settings, {})
+        self.assertTrue(any("license is empty" in problem for problem in build.problems))
 
     def test_project_citation_matches_the_download_and_has_no_dangling_space(self):
         self.assertEqual(self.fill("{{dataset_citation}}", url=""), "Back Over the Range. Dataset, version 2026-12-29.")
@@ -210,7 +226,9 @@ class BuildOutputTest(unittest.TestCase):
             self.skipTest("run python3 scripts/build.py first")
         files = [dist / "data.json", *sorted((dist / "places").glob("*.json"))]
         for path in files:
-            self.assertNotIn('"quote_md"', path.read_text(encoding="utf-8"), path.name)
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn('"quote_md"', text, path.name)
+            self.assertNotIn('"notes_md"', text, path.name)
 
 
 if __name__ == "__main__":
