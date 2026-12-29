@@ -837,9 +837,10 @@ STRUCTURED_LINE = re.compile(
     r"^\s*([-*+] |\d+[.)] |>|\|)"  # lists, quotes, and tables, nested ones too
     r"|^ {0,3}(```|~~~)|^ {4}|^\t"  # code
     r"|^#{1,6}(\s|$)"  # headings
-    r"|^\[[^\]]+\]:"  # link and footnote definitions
-    r"|^<(/?)(table|div|p|ul|ol|pre|blockquote|figure|details|!--)\b"  # HTML blocks
+    r"|^(?i:<(!--|/?(table|div|p|ul|ol|pre|blockquote|figure|details|script|style|textarea)\b))"  # HTML
 )
+# A block made only of link and footnote definitions. "[sic]: ..." inside a paragraph isn't one.
+DEFINITION = re.compile(r"^ {0,3}\[[^\]]+\]:\s*\S")
 
 
 def unwrap_lines(body):
@@ -852,7 +853,8 @@ def unwrap_lines(body):
     for index in range(0, len(blocks), 2):
         block = blocks[index]
         lines = block.split("\n")
-        structured = in_fence or any(STRUCTURED_LINE.match(line) for line in lines)
+        structured = (in_fence or any(STRUCTURED_LINE.match(line) for line in lines)
+                      or all(DEFINITION.match(line) for line in lines))
         if sum(1 for line in lines if FENCE.match(line)) % 2 == 1:
             in_fence = not in_fence
         if not structured:

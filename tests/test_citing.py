@@ -253,12 +253,15 @@ class UnwrapTest(unittest.TestCase):
         for block in ("1. Take the trail:\n\n   ```\n   Manitou to Ute Pass\n   Ute Pass to Green\n   ```",
                       "- one\n\n  - sub a\n  - sub b",
                       "See [Wood][w].\n\n[w]: https://example.org/wood\n[i]: https://example.org/ingersoll",
-                      "Note.[^1]\n\n[^1]: first\n[^2]: second"):
+                      "Note.[^1]\n\n[^1]: first\n[^2]: second",
+                      "<!--\nCheck\nthis date\n-->", "<PRE>\nMiles  Place\n5      Manitou\n</PRE>"):
             self.assertEqual(build.unwrap_lines(block), block, block)
 
     def test_prose_that_only_looks_like_markup_is_still_unwrapped(self):
         self.assertEqual(build.unwrap_lines("Engine\n#12 pulled the train."), "Engine #12 pulled the train.")
         self.assertEqual(build.unwrap_lines("Water\n<sup>1</sup> here."), "Water <sup>1</sup> here.")
+        self.assertEqual(build.unwrap_lines("The sign read\n[sic]: no wood\nfor sale."),
+                         "The sign read [sic]: no wood for sale.")
 
     def test_real_table_entry_keeps_every_row(self):
         path = build.ROOT / "data" / "entries" / "wood-1889" / "02-denver-to-pueblo" / "manitou-co.md"
