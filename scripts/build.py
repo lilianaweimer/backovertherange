@@ -832,25 +832,31 @@ def download_addresses():
     return addresses
 
 
-STRUCTURED_LINE = re.compile(r"^(\||[-*+] |\d+[.)] |>|#|```|~~~| {4}|\t|<)")
+FENCE = re.compile(r"^ {0,3}(```|~~~)")
+STRUCTURED_LINE = re.compile(
+    r"^\s*([-*+] |\d+[.)] |>|\|)"  # lists, quotes, and tables, nested ones too
+    r"|^ {0,3}(```|~~~)|^ {4}|^\t"  # code
+    r"|^#{1,6}(\s|$)"  # headings
+    r"|^\[[^\]]+\]:"  # link and footnote definitions
+    r"|^<(/?)(table|div|p|ul|ol|pre|blockquote|figure|details|!--)\b"  # HTML blocks
+)
 
 
 def unwrap_lines(body):
     """The guide's words with the line wrapping of the source file removed: in a plain paragraph,
-    single line breaks become spaces. Blank lines between paragraphs stay, and so do two trailing
-    spaces (a deliberate line break). Blocks whose line breaks carry meaning (tables, lists,
-    quotes, headings, code, and HTML) are left exactly as written."""
+    single line breaks become spaces. Blank lines between paragraphs stay, and so do deliberate
+    line breaks (two trailing spaces or a backslash). Blocks whose line breaks carry meaning
+    (tables, lists, quotes, headings, code, link definitions, and HTML) are left as written."""
     blocks = re.split(r"(\n\s*\n)", body)
     in_fence = False
     for index in range(0, len(blocks), 2):
         block = blocks[index]
         lines = block.split("\n")
-        fence_lines = sum(1 for line in lines if line.lstrip().startswith(("```", "~~~")))
         structured = in_fence or any(STRUCTURED_LINE.match(line) for line in lines)
-        if fence_lines % 2 == 1:
+        if sum(1 for line in lines if FENCE.match(line)) % 2 == 1:
             in_fence = not in_fence
         if not structured:
-            block = re.sub(r" {2,}\n", "\u2028", block)
+            block = re.sub(r"( {2,}|\\)\n", lambda match: match.group(1) + "\u2028", block)
             blocks[index] = block.replace("\n", " ").replace("\u2028", "\n")
     return "".join(blocks)
 

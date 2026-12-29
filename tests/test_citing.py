@@ -236,7 +236,8 @@ class UnwrapTest(unittest.TestCase):
 
     def test_paragraphs_and_deliberate_line_breaks_stay(self):
         self.assertEqual(build.unwrap_lines("First.\n\nSecond."), "First.\n\nSecond.")
-        self.assertEqual(build.unwrap_lines("A poem line  \nnext line"), "A poem line\nnext line")
+        self.assertEqual(build.unwrap_lines("A poem line  \nnext\nline"), "A poem line  \nnext line")
+        self.assertEqual(build.unwrap_lines("one\\\ntwo\nthree"), "one\\\ntwo three")
 
     def test_tables_keep_their_rows(self):
         table = "| Miles | Place |\n| --- | --- |\n| 5 | Manitou |"
@@ -247,6 +248,17 @@ class UnwrapTest(unittest.TestCase):
         for block in ("- one\n- two", "1. one\n2. two", "> said\n> he", "### Note\nbelow",
                       "```\ncode\n\nmore code\n```", "<table>\n<tr></tr>\n</table>"):
             self.assertEqual(build.unwrap_lines(block), block, block)
+
+    def test_nested_blocks_as_prettier_writes_them_keep_their_lines(self):
+        for block in ("1. Take the trail:\n\n   ```\n   Manitou to Ute Pass\n   Ute Pass to Green\n   ```",
+                      "- one\n\n  - sub a\n  - sub b",
+                      "See [Wood][w].\n\n[w]: https://example.org/wood\n[i]: https://example.org/ingersoll",
+                      "Note.[^1]\n\n[^1]: first\n[^2]: second"):
+            self.assertEqual(build.unwrap_lines(block), block, block)
+
+    def test_prose_that_only_looks_like_markup_is_still_unwrapped(self):
+        self.assertEqual(build.unwrap_lines("Engine\n#12 pulled the train."), "Engine #12 pulled the train.")
+        self.assertEqual(build.unwrap_lines("Water\n<sup>1</sup> here."), "Water <sup>1</sup> here.")
 
     def test_real_table_entry_keeps_every_row(self):
         path = build.ROOT / "data" / "entries" / "wood-1889" / "02-denver-to-pueblo" / "manitou-co.md"
