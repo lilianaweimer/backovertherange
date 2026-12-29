@@ -31,13 +31,16 @@ def new_name(node):
 
 
 def find_problems(code):
-    """Return a (line number, message) pair for each problem, in line order."""
+    """Return a (line number, message) pair for each problem, in line order.
+
+    Takes the file's raw bytes, so a file that isn't UTF-8 is reported like any other problem.
+    """
     try:
         tree = ast.parse(code)
     except SyntaxError as error:
-        return [(error.lineno, f"can't be read as Python: {error.msg}")]
-    # Python counts columns in bytes, so an accented letter would throw off a text slice.
-    lines = code.encode("utf-8").splitlines()
+        return [(error.lineno or 1, f"can't be read as Python: {error.msg}")]
+    # Python counts columns in bytes too, so an accented letter doesn't throw off the slice below.
+    lines = code.splitlines()
     problems = []
     for node in ast.walk(tree):
         name = new_name(node)
@@ -55,7 +58,7 @@ def main(folders):
         return 1
     failed = False
     for path in files:
-        for line, message in find_problems(path.read_text(encoding="utf-8")):
+        for line, message in find_problems(path.read_bytes()):
             print(f"{os.path.relpath(path)}:{line}: {message}")
             failed = True
     return 1 if failed else 0

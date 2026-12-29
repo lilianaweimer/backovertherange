@@ -27,6 +27,10 @@ def check_javascript(code):
     return result.returncode, result.stdout + result.stderr
 
 
+def find_python_problems(code):
+    return check_python.find_problems(code.encode("utf-8"))
+
+
 class JavaScriptTest(unittest.TestCase):
     def assert_fails(self, result, message):
         exit_code, output = result
@@ -60,6 +64,19 @@ class JavaScriptTest(unittest.TestCase):
     def test_broken_code_fails(self):
         self.assert_fails(check_javascript("if (place {"), "Parsing error")
 
+    def test_edge_cases_pass(self):
+        snippets = {
+            "empty file": "",
+            "only a comment": "// p = 1",
+            "three letters": "const map = 1;",
+            "very long name": f"const {'a' * 500} = 1;",
+            "rule breaks inside text": 'const text = "if (p) return;";',
+        }
+        for kind, code in snippets.items():
+            with self.subTest(kind):
+                exit_code, output = check_javascript(code)
+                self.assertEqual(exit_code, 0, output)
+
     def test_allowed_short_names_pass(self):
         code = """
             const $ = (id) => document.getElementById(id);
@@ -88,7 +105,7 @@ class PythonTest(unittest.TestCase):
         }
         for kind, code in snippets.items():
             with self.subTest(kind):
-                problems = check_python.find_problems(code)
+                problems = find_python_problems(code)
                 self.assertEqual(len(problems), 1, problems)
                 self.assertIn("is too short", problems[0][1])
 
@@ -101,15 +118,15 @@ class PythonTest(unittest.TestCase):
         }
         for kind, code in snippets.items():
             with self.subTest(kind):
-                problems = check_python.find_problems(code)
+                problems = find_python_problems(code)
                 self.assertEqual(len(problems), 1, problems)
                 self.assertIn("its own line", problems[0][1])
 
     def test_problem_names_its_line(self):
-        self.assertEqual(check_python.find_problems("name = 1\np = 2")[0][0], 2)
+        self.assertEqual(find_python_problems("name = 1\np = 2")[0][0], 2)
 
     def test_broken_code_fails(self):
-        self.assertIn("can't be read", check_python.find_problems("name = 1\ndef show(:")[0][1])
+        self.assertIn("can't be read", find_python_problems("name = 1\ndef show(:")[0][1])
 
     def test_good_code_passes(self):
         code = """
@@ -123,16 +140,37 @@ for i, place in enumerate(places):
 for x, y in points:
     draw(x, y)
 """
-        self.assertEqual(check_python.find_problems(code), [])
+        self.assertEqual(find_python_problems(code), [])
+
+    def test_edge_cases_pass(self):
+        snippets = {
+            "empty file": "",
+            "only a comment": "# p = 1",
+            "three letters": "map = 1",
+            "very long name": f"{'a' * 500} = 1",
+            "rule breaks inside text": 'text = """\nif p: return\n"""',
+            "invisible mark some editors add at the start": "\ufeffname = 1",
+        }
+        for kind, code in snippets.items():
+            with self.subTest(kind):
+                self.assertEqual(find_python_problems(code), [])
 
     def test_command_reports_the_file_and_fails(self):
-        with tempfile.TemporaryDirectory() as folder:
-            Path(folder, "bad.py").write_text("p = 1\n", encoding="utf-8")
-            output = io.StringIO()
-            with contextlib.redirect_stdout(output):
-                exit_code = check_python.main([folder])
-        self.assertEqual(exit_code, 1)
-        self.assertIn("bad.py:1: ", output.getvalue())
+        files = {
+            "short name": b"p = 1\n",
+            "not UTF-8": b"name = '\xff'\n",
+            "empty byte": b"name = 1\x00",
+        }
+        for kind, code in files.items():
+            with self.subTest(kind), tempfile.TemporaryDirectory() as folder:
+                Path(folder, "good.py").write_bytes(b"name = 1\n")
+                Path(folder, "bad.py").write_bytes(code)
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    exit_code = check_python.main([folder])
+                self.assertEqual(exit_code, 1)
+                self.assertIn("bad.py:1: ", output.getvalue())
+                self.assertNotIn("good.py", output.getvalue())
 
     def test_command_fails_when_there_is_nothing_to_check(self):
         with tempfile.TemporaryDirectory() as folder:
