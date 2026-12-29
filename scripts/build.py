@@ -832,13 +832,27 @@ def download_addresses():
     return addresses
 
 
+STRUCTURED_LINE = re.compile(r"^(\||[-*+] |\d+[.)] |>|#|```|~~~| {4}|\t|<)")
+
+
 def unwrap_lines(body):
-    """The guide's words with the line wrapping of the source file removed: single line breaks
-    become spaces, and blank lines between paragraphs stay. Two trailing spaces (a deliberate
-    line break) are kept as a line break."""
-    body = re.sub(r" {2,}\n", "\u2028", body)
-    body = re.sub(r"(?<!\n)\n(?!\n)", " ", body)
-    return body.replace("\u2028", "\n")
+    """The guide's words with the line wrapping of the source file removed: in a plain paragraph,
+    single line breaks become spaces. Blank lines between paragraphs stay, and so do two trailing
+    spaces (a deliberate line break). Blocks whose line breaks carry meaning (tables, lists,
+    quotes, headings, code, and HTML) are left exactly as written."""
+    blocks = re.split(r"(\n\s*\n)", body)
+    in_fence = False
+    for index in range(0, len(blocks), 2):
+        block = blocks[index]
+        lines = block.split("\n")
+        fence_lines = sum(1 for line in lines if line.lstrip().startswith(("```", "~~~")))
+        structured = in_fence or any(STRUCTURED_LINE.match(line) for line in lines)
+        if fence_lines % 2 == 1:
+            in_fence = not in_fence
+        if not structured:
+            block = re.sub(r" {2,}\n", "\u2028", block)
+            blocks[index] = block.replace("\n", " ").replace("\u2028", "\n")
+    return "".join(blocks)
 
 
 DOWNLOAD_NAME = "back-over-the-range"

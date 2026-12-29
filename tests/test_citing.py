@@ -238,6 +238,27 @@ class UnwrapTest(unittest.TestCase):
         self.assertEqual(build.unwrap_lines("First.\n\nSecond."), "First.\n\nSecond.")
         self.assertEqual(build.unwrap_lines("A poem line  \nnext line"), "A poem line\nnext line")
 
+    def test_tables_keep_their_rows(self):
+        table = "| Miles | Place |\n| --- | --- |\n| 5 | Manitou |"
+        self.assertEqual(build.unwrap_lines("Distances:\nfrom Denver.\n\n" + table),
+                         "Distances: from Denver.\n\n" + table)
+
+    def test_lists_quotes_headings_and_code_keep_their_lines(self):
+        for block in ("- one\n- two", "1. one\n2. two", "> said\n> he", "### Note\nbelow",
+                      "```\ncode\n\nmore code\n```", "<table>\n<tr></tr>\n</table>"):
+            self.assertEqual(build.unwrap_lines(block), block, block)
+
+    def test_real_table_entry_keeps_every_row(self):
+        path = build.ROOT / "data" / "entries" / "wood-1889" / "02-denver-to-pueblo" / "manitou-co.md"
+        if not path.exists():
+            self.skipTest("the Manitou entry with a table has moved")
+        body = path.read_text(encoding="utf-8").split("---", 2)[2].strip()
+        table_rows = [line for line in body.split("\n") if line.startswith("|")]
+        self.assertGreater(len(table_rows), 2)
+        unwrapped = build.unwrap_lines(body).split("\n")
+        for row in table_rows:
+            self.assertIn(row, unwrapped)
+
     def test_empty_passage(self):
         self.assertEqual(build.unwrap_lines(""), "")
 
