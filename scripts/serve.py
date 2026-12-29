@@ -69,7 +69,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    baseline = snapshot()
+    baseline = snapshot()  # taken before the first build, for the same reason as in watch_and_rebuild
     if not build():
         print("Fix the problems above; serving will start once a build succeeds.", flush=True)
         while not build():

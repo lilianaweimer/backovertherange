@@ -25,7 +25,7 @@ DIST = ROOT / "dist"
 CONTENT = ROOT / "content"
 IMAGES = SITE / "images"
 
-# A new status also needs a label in STATUS_LABELS in site/app.js.
+# The README lists what else a new category or status needs.
 CATEGORIES = {"town", "depot", "natural-feature", "building", "resort", "mine", "route", "other"}
 STATUSES = {"extant", "thriving", "transformed", "renamed", "absorbed", "declined", "ghost-town", "gone", "unknown"}
 PRECISIONS = {"exact", "approximate", "unknown"}
@@ -468,7 +468,7 @@ def make_thumbnails(collections):
         made += collection["cover_thumb"] != collection["cover"]
         for item in collection["items"]:
             if item["home"] != collection["id"]:
-                continue  # the same dict, gathered from another collection, is already done
+                continue  # the same dict is handled in its home collection
             item["thumb"] = thumb_for(item["src"])
             made += item["thumb"] != item["src"]
     if made:
