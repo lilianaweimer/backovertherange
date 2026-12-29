@@ -172,6 +172,12 @@ class DownloadsTest(unittest.TestCase):
         self.assertEqual(len(rows), 500)
         self.assertEqual(rows[0]["quote"], long_quote)
 
+    def test_csv_files_start_with_the_mark_excel_needs_for_accents(self):
+        self.write({})
+        for name in build.CSV_NAMES:
+            start = (self.folder / f"{build.DOWNLOAD_NAME}-{name}.csv").read_bytes()[:3]
+            self.assertEqual(start, b"\xef\xbb\xbf", name)
+
     def test_running_twice_overwrites_cleanly(self):
         self.write({"denver-co": place("denver-co")})
         data = self.write({})
@@ -224,6 +230,11 @@ class AboutPageTest(unittest.TestCase):
         problems = self.problems_for_about("## Anything\n\nText.\n", citing=CITING | {"about_section": ""})
         self.assertEqual(problems, [])
 
+    def test_unknown_placeholder_in_an_editor_note_is_not_reported(self):
+        problems = self.problems_for_about(
+            "<!-- {{old_download_link}} was retired -->\n\n## Using and citing this data\n\nText.\n")
+        self.assertEqual(problems, [])
+
     def test_misspelled_placeholder_is_reported(self):
         problems = self.problems_for_about("## Using and citing this data\n\n[JSON]({{download_jsno}})\n")
         self.assertTrue(any("{{download_jsno}}" in problem for problem in problems))
@@ -274,6 +285,16 @@ class UnwrapTest(unittest.TestCase):
                       "Note.[^1]\n\n[^1]: first\n[^2]: second",
                       "<!--\nCheck\nthis date\n-->", "<PRE>\nMiles  Place\n5      Manitou\n</PRE>"):
             self.assertEqual(build.unwrap_lines(block), block, block)
+
+    def test_blank_lines_inside_a_code_fence_keep_every_line(self):
+        for fence in ("```", "~~~"):
+            block = (f"{fence}\nMiles  Place\n\n5      Manitou\n12     Green Mountain Falls\n\n"
+                     f"20     Divide\n{fence}")
+            self.assertEqual(build.unwrap_lines(block), block, fence)
+
+    def test_indented_code_keeps_its_lines(self):
+        block = "Distances:\n\n    Manitou      5\n    Divide      20"
+        self.assertEqual(build.unwrap_lines(block), block)
 
     def test_definitions_that_prettier_wrapped_keep_their_lines(self):
         block = ('[w]: https://example.org/wood\n[i]:\n  https://example.org/ingersoll\n'
