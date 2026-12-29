@@ -1,7 +1,7 @@
 ---
 # Copy this file to data/entries/<guide-id>/<place-id>.md (subfolders inside the guide folder are fine)
 # A second passage from the same guide gets its own file, e.g. denver-co-p17.md, with the same place:.
-# A place the guide only names in passing: fill in guide, place, name_in_guide and page, and leave
+# A place the guide only names in passing: fill in guide, place, name_in_guide, and page, and leave
 # the quote out. The site shows it as "Mentioned by name".
 
 # An id from data/guides.yml, e.g. wood-1889

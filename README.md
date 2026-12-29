@@ -27,6 +27,10 @@ site/
 templates/
   place.md                         copy these to start a new file
   entry.md
+scripts/
+  build.py                         checks the data and builds the site
+  serve.py                         previews the site on your own computer
+CLAUDE.md                          the rules for changing the code, for people and AI helpers
 ```
 
 A place can have entries from many guides. Denver, for example, can have
@@ -121,7 +125,9 @@ the lines break in the file, not how the text reads on the site.
 ## Adding data
 
 **A new guide:** add a block to `data/guides.yml`. Give it a short id like `baedeker-1909`, then
-make a folder `data/entries/baedeker-1909/`.
+make a folder `data/entries/baedeker-1909/`. `title`, `author`, and `year` are required. The
+comments at the top of the file explain most of the other lines, and the blocks already there show
+the rest. `notes` isn't shown on the site, but anyone can read it in this repository.
 
 **A guide's cover:** upload a photo of the cover to `site/images/` (shrink it first, see "Image
 sizes" below), then add a `cover:` line to that guide's block with the file name:
@@ -142,6 +148,9 @@ doesn't match a file in `site/images/`.
 place's id. Use lowercase and dashes, and add the state so ids stay unique: `sisson-ca`, `lucin-ut`,
 `denver-co`.
 
+- `name`: today's name. The name the guide used goes in the entry's `name_in_guide`.
+- `former_names` (optional): older names, shown on the place's page and found by the map search:
+  `former_names: [Sisson, Strawberry Valley]`.
 - `lat` / `lon`: where possible, use the official point from the USGS
   [Geographic Names Information System (GNIS)](https://edits.nationalmap.gov/apps/gaz-domestic/public/search/names),
   so a big place like "San Francisco" is always the same spot. Search the name, open the result, and
@@ -166,11 +175,14 @@ place's id. Use lowercase and dashes, and add the state so ids stay unique: `sis
   `gone`, or `unknown`. `unknown` means you looked and couldn't find out. Use `extant` when the
   place is still there and that's all you know (e.g. Pikes Peak), without saying whether it's
   thriving or changed.
+- `status_summary` (optional): one line beside the status, e.g. `Renamed Mount Shasta in 1922.`
 - `status_source` (optional): where the status comes from, e.g. `USGS GNIS: historical`. Shown as
   "Source: …" under the status.
 - `category`: `town`, `depot`, `natural-feature`, `building`, `resort`, `mine`, `route`, or `other`.
   Each category has an icon, shown inside the place's map marker, in lists, and on the "Kind of
   place" filter buttons (see [Category icons](#category-icons)).
+- `tags` (optional): themes, such as `tags: [water, rail]`. They show on the place's page and fill
+  the "Theme" menus on the map, the Places page, and Compare.
 - `photos` (optional): your own photos. Upload them to `site/images/`, then list them:
   `photos: [{file: tahoe-2018.jpg, caption: "South shore, July 2018"}]`.
 - `read_more` (optional): related books or articles, shown as "Read more" on the place's page. One
@@ -300,7 +312,7 @@ items: []
 
 - `signed:` and `stamped:` take one name (`signed: Karst`) or a list (`signed: [Karst, Moran]`). Put
   a name that has a comma in quotes, or it is read as two names.
-- `gathers:` takes `signed:`, `stamped:` or both. A collection for H.H. would be a new file,
+- `gathers:` takes `signed:`, `stamped:`, or both. A collection for H.H. would be a new file,
   `hh.yml`, with `kind: artist` and `gathers: {signed: [H.H.]}`.
 - `also_in: [some-collection]` still works for a hand-picked group that no name ties together. It
   must name an existing file in `data/illustrations/`, or the check fails.
@@ -308,6 +320,9 @@ items: []
   come from, shown under the title (e.g.
   `Denver Public Library, Western History Collection, WH1337`); a `book` collection fills it in from
   the guide, so leave it out there.
+- `material:` on an engraving (e.g. `wood`) and `dates:` at the top of a collection's file (e.g.
+  `1880s`) are optional. `material:` shows in the caption, and `dates:` under the collection's
+  title.
 - `place:` is optional. With it, the illustration also shows on that place's page and in its map
   popup (once, however many collections it's in). Without it (a frontispiece, a vignette), it shows
   only on its collections' pages.
@@ -406,7 +421,8 @@ See GitHub's guide to
 
 ## Visitor counter
 
-The footer shows "You are visitor no. 001234" once a counter code is set, plus a "Last updated" date
+This is set up, with the code `coronata`. The steps are here for redoing it with another code. The
+footer shows "You are visitor no. 001234" when a counter code is set, plus a "Last updated" date
 that comes from the latest change in this repository.
 
 1. Sign up at [goatcounter.com](https://www.goatcounter.com) (free for personal sites, no cookies)
@@ -422,15 +438,16 @@ Leave it empty and the counter stays hidden.
   `#` picks what to show (`#/place/lake-tahoe-ca`, `#/guide/wood-1889`, `#/compare`, `#/about`). The
   map is [Leaflet](https://leafletjs.com) on OpenStreetMap tiles; no accounts or keys.
 - `scripts/build.py` reads `data/`, checks everything, and writes a copy of `site/` to `dist/` with
-  the data. `dist/data.json` holds what the map and lists need (names, points, page numbers and a
+  the data. `dist/data.json` holds what the map and lists need (names, points, page numbers, and a
   short snippet of each passage); the full passages and today's notes go in one small file per
   place, `dist/places/<place-id>.json`, which a place's page loads when it opens. That keeps the map
   quick with thousands of entries. The build also shrinks published images over 1600px.
 - `.github/workflows/site.yml` runs the build and publishes `dist/` to GitHub Pages.
 
-To add a status or category, add it to the lists at the top of `scripts/build.py`, give a status a
-label in `site/app.js` (`STATUS_LABELS`), and give a category an icon (below). Kinds of book need no
-setup: write any `kind:` in `data/guides.yml` and the site groups by it.
+To add a status or category, add it to the lists at the top of `scripts/build.py`. Give a status a
+label in `site/app.js` (`STATUS_LABELS`), and add it to one of the counts under "These places today"
+in `comparePage()`, or Compare leaves it out of them. Give a category an icon (below). Kinds of book
+need no setup: write any `kind:` in `data/guides.yml` and the site groups by it.
 
 ### Category icons
 
@@ -520,7 +537,8 @@ pictures from one book has no Book menu, and the Signed menu appears once some p
 
 To add a menu, put its words in `list_menus` in `data/site.yml` (and its name in the `list_menus`
 list in `SITE_WORDS` in `scripts/build.py`), add one entry to the list given to `listControls()`,
-then use its choice to filter:
+then use its choice to filter. For example, a menu of the firms stamped on the plates (it appears
+once the pictures name two or more firms):
 
 ```yaml
 # data/site.yml, under list_menus:
@@ -528,13 +546,23 @@ stamped: Stamped
 ```
 
 ```js
-// site/app.js, in collectionGallery()
+// site/app.js, in collectionGallery(). First, above the list of menus:
+const stampers = [...new Set(items.flatMap((item) => item.stamped.map((credit) => credit.name)))];
+
+// Then in the list, just before sortMenu(...):
 { name: "stamped", label: words.stamped, choices: [["", words.anyone], ...stampers.map((name) => [name, name])] },
+
+// The choices come back in the same order as the menus, so add it in the same spot:
+const [book, signed, shows, stamped, sort] = menus.map((menu) => chosen(params, menu));
+
+// And with the other .filter lines:
+.filter((item) => !stamped || item.stamped.some((credit) => credit.name === stamped))
 ```
 
 ## Finding more guides
 
-US works published in 1930 or earlier are in the public domain. Good places to look:
+US works enter the public domain on January 1, 96 years after the year they were published: 1930 and
+earlier in 2026, 1931 and earlier in 2027, and so on. Good places to look:
 [Internet Archive](https://archive.org), [HathiTrust](https://www.hathitrust.org), and the
 [Library of Congress](https://www.loc.gov). Record the scan's link in `scan_url` in `guides.yml` so
 visitors can read the original. For an Internet Archive scan, each passage links straight to its
