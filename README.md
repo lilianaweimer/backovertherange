@@ -127,7 +127,8 @@ the lines break in the file, not how the text reads on the site.
 **A new guide:** add a block to `data/guides.yml`. Give it a short id like `baedeker-1909`, then
 make a folder `data/entries/baedeker-1909/`. `title`, `author`, and `year` are required. The
 comments at the top of the file explain most of the other lines, and the blocks already there show
-the rest. `notes` isn't shown on the site, but anyone can read it in this repository.
+the rest. Put `color` in quotes (`color: "#4B5632"`); without them the color is dropped and nothing
+warns you. `notes` isn't shown on the site, but anyone can read it in this repository.
 
 **A guide's cover:** upload a photo of the cover to `site/images/` (shrink it first, see "Image
 sizes" below), then add a `cover:` line to that guide's block with the file name:
@@ -214,7 +215,8 @@ a new paragraph; two spaces at the end of a line make a line break.
 - **Long passages:** anything over about 90 words shows its first few sentences (about 60 words),
   with a "Read the full passage" button. To choose the opening lines yourself, add
   `excerpt: "The lines to show first."`. The map popup uses `summary`, then `excerpt`, then the
-  start of the passage, taking the oldest guide's entry when a place has several.
+  start of the passage. When a place has several entries, it takes the oldest guide's, skipping any
+  that only name the place.
 - **Places only shown in an engraving:** leave the text empty and add
   `illustration: "Cathedral Spires, Garden of the Gods"`, plus `image: cathedral-spires.jpg` once
   the scan is in `site/images/`.
@@ -313,7 +315,7 @@ items: []
 - `signed:` and `stamped:` take one name (`signed: Karst`) or a list (`signed: [Karst, Moran]`). Put
   a name that has a comma in quotes, or it is read as two names.
 - `gathers:` takes `signed:`, `stamped:`, or both. A collection for H.H. would be a new file,
-  `hh.yml`, with `kind: artist` and `gathers: {signed: [H.H.]}`.
+  `hh.yml`, with a `title:`, `kind: artist`, and `gathers: {signed: [H.H.]}`.
 - `also_in: [some-collection]` still works for a hand-picked group that no name ties together. It
   must name an existing file in `data/illustrations/`, or the check fails.
 - `kind:` picks the group on the Illustrations page. `source:` is one line on where the pictures
