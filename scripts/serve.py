@@ -1,7 +1,7 @@
 """Build the site, serve it locally, and rebuild whenever a source file changes.
 
-    python scripts/serve.py            # http://localhost:8000
-    python scripts/serve.py 8080       # another port
+    python3 scripts/serve.py            # http://localhost:8000
+    python3 scripts/serve.py 8080       # another port
 
 Watches data/, content/, site/ and scripts/build.py. After a rebuild, reload the
 browser (a hard reload if the page looks stale). Stop with Ctrl-C.

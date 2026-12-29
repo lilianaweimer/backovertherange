@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check the data files and build the site.
 
-    python scripts/build.py           # check + build into dist/
-    python scripts/build.py --check   # check only, write nothing
+    python3 scripts/build.py           # check + build into dist/
+    python3 scripts/build.py --check   # check only, write nothing
 
 Reads:
     data/site.yml         site-wide settings: tagline, marquee, contact, visitor counter

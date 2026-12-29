@@ -23,7 +23,7 @@ section:
 summary:
 
 # The lines to show before "Read the full passage" (optional, for long passages).
-# Without one, a long quote shows its first paragraph and folds the rest.
+# Without one, a long quote shows its first few sentences (about 60 words) and folds the rest.
 excerpt:
 
 # Caption of an engraving, for a place only shown in a picture (optional; no quote needed)

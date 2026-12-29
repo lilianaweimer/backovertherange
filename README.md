@@ -1,7 +1,7 @@
 # Back Over the Range
 
 A map of what old, public-domain travel guides said about places, set beside what those places are
-like now. Live at **backovertherange.com** (once the domain is connected; see below).
+like now. Live at [backovertherange.com](https://backovertherange.com).
 
 Every entry is typed in by hand. This repository holds the data as small text files; a script checks
 them and builds the map, and GitHub publishes it automatically.
@@ -107,7 +107,8 @@ All the text on the site lives in plain files, so you never need to touch the HT
 ## Formatting
 
 [Prettier](https://prettier.io) keeps the HTML, CSS, JavaScript, YAML and Markdown consistently
-formatted, and the GitHub check fails if a file isn't. It needs Node; run `npm install` once, then:
+formatted, and the GitHub check fails if a file isn't. It needs Node 20 or newer; run `npm ci` once,
+then:
 
 ```
 npm run format        # fix everything
@@ -332,9 +333,10 @@ and **Commit changes**. Or work in any text editor and push.
 
 ## The automatic check
 
-Every time you save a change, GitHub runs `scripts/build.py`. If something is off, the run fails
-(you'll see a red ✗ next to the commit, and GitHub emails you) and the live site stays as it was.
-Click the ✗, then **Details**, to read messages like:
+Every time you save a change, GitHub checks the formatting (`npm run format:check`) and then runs
+`scripts/build.py`. If something is off, the run fails (you'll see a red ✗ next to the commit, and
+GitHub emails you) and the live site stays as it was. Click the ✗, then **Details**, to read
+messages like:
 
 ```
 data/entries/wood-1889/sisson-ca.md: place 'sisson-ca' has no file. Create data/places/sisson-ca.md (copy templates/place.md).
@@ -344,10 +346,23 @@ If it passes (green ✓), the site updates in a minute or two.
 
 ## Previewing on your own computer (optional)
 
-You need Python 3. Type `python3`, not `python` (on a Mac, `python` can be the old Python 2).
+You need Python 3.9 to 3.13. (The pinned Pillow and PyYAML versions have no ready-made packages for
+3.14.) Type `python3`, not `python` (on a Mac, `python` can be the old Python 2).
+
+The first time, from the repository's folder:
 
 ```
+python3 -m venv ~/.venvs/backovertherange
+source ~/.venvs/backovertherange/bin/activate
 python3 -m pip install -r requirements.txt
+```
+
+The first two lines make a private Python setup outside the repository. Some Macs refuse
+`pip install` without one ("externally-managed-environment"). After that, in each new Terminal
+window:
+
+```
+source ~/.venvs/backovertherange/bin/activate
 python3 scripts/serve.py
 ```
 
@@ -357,6 +372,8 @@ save a file under `data/`, `content/` or `site/`; reload the browser to see the 
 `python3 scripts/build.py --check` to check the data without writing anything.
 
 ## Publishing: one-time setup
+
+This is done, and the site is live. The steps are here for checking the settings or redoing them.
 
 1. In this repository on GitHub: **Settings → Pages → Build and deployment → Source: GitHub
    Actions**. After the next push, the site is live at
