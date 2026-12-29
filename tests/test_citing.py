@@ -179,27 +179,47 @@ class AboutPageTest(unittest.TestCase):
         linked = self.fill("{{license}}", license_url="https://creativecommons.org/licenses/by/4.0/")
         self.assertEqual(linked, "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)")
 
-    def test_no_license_while_about_offers_reuse_is_reported(self):
+    def problems_for_about(self, about_text, **settings):
+        """The check's problems when About reads about_text, with the given settings."""
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (folder / "content").mkdir()
-        (folder / "content" / "about.md").write_text("## Using and citing this data\n\nUnder {{license}}.\n")
+        (folder / "content" / "about.md").write_text(about_text, encoding="utf-8")
         (folder / "content" / "learn-more.md").write_text("# Learn more\n")
         saved = build.ROOT, build.CONTENT
         build.ROOT, build.CONTENT = folder, folder / "content"
         self.addCleanup(lambda: (setattr(build, "ROOT", saved[0]), setattr(build, "CONTENT", saved[1])))
         build.problems.clear()
         self.addCleanup(build.problems.clear)
-        settings = site(license="", contact_email="", citing=CITING | {"about_section": "using-and-citing-this-data"})
-        build.load_pages(settings, {})
-        self.assertTrue(any("license is empty" in problem for problem in build.problems))
+        settings = {"contact_email": "", "citing": CITING | {"about_section": "using-and-citing-this-data"}} | settings
+        build.load_pages(site(**settings), {})
+        return list(build.problems)
+
+    def test_no_license_while_about_offers_reuse_is_reported(self):
+        problems = self.problems_for_about("## Using and citing this data\n\nUnder {{license}}.\n", license="")
+        self.assertTrue(any("license is empty" in problem for problem in problems))
+
+    def test_real_about_page_without_its_reuse_paragraph_passes_with_no_license(self):
+        about = (build.ROOT / "content" / "about.md").read_text(encoding="utf-8")
+        paragraphs = [paragraph for paragraph in about.split("\n\n")
+                      if "{{license}}" not in paragraph or paragraph.lstrip().startswith("<!--")]
+        self.assertIn("{{license}}", paragraphs[0], "the note at the top of about.md should still name it")
+        problems = self.problems_for_about("\n\n".join(paragraphs), license="", license_url="")
+        self.assertEqual(problems, [])
+
+    def test_misspelled_placeholder_is_reported(self):
+        problems = self.problems_for_about("## Using and citing this data\n\n[JSON]({{download_jsno}})\n")
+        self.assertTrue(any("{{download_jsno}}" in problem for problem in problems))
 
     def test_project_citation_matches_the_download_and_has_no_dangling_space(self):
         self.assertEqual(self.fill("{{dataset_citation}}", url=""), "Back Over the Range. Dataset, version 2026-12-29.")
 
-    def test_download_links_use_the_real_file_names(self):
-        links = self.fill("{{downloads}}")
-        for name in ("", "-guides", "-places", "-entries"):
-            self.assertIn(f"downloads/{build.DOWNLOAD_NAME}{name}.", links)
+    def test_download_addresses_are_the_files_that_get_written(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory())) / "downloads"
+        build.write_downloads(site(), {}, {}, "2026-12-29", folder)
+        written = sorted("downloads/" + file.name for file in folder.iterdir())
+        self.assertEqual(sorted(build.download_addresses().values()), written)
+        filled = self.fill("[guides]({{download_guides}})")
+        self.assertEqual(filled, f"[guides](downloads/{build.DOWNLOAD_NAME}-guides.csv)")
 
 
 class UnwrapTest(unittest.TestCase):

@@ -776,7 +776,8 @@ def guide_list_markdown(guides):
 def load_pages(site, guides):
     """The About and Learn more pages.
     {{contact_email}}, {{license}}, {{site_url}}, and {{dataset_citation}} come from data/site.yml;
-    {{guides}} becomes a list of every guide, {{downloads}} the links to the download files, and
+    {{guides}} becomes a list of every guide, {{download_json}}, {{download_guides}},
+    {{download_places}}, and {{download_entries}} the addresses of the download files, and
     {{updated}} the date of the latest change."""
     pages = {}
     for name in ("about", "learn-more"):
@@ -787,10 +788,13 @@ def load_pages(site, guides):
         text = path.read_text(encoding="utf-8").strip()
         text = text.replace("{{contact_email}}", site["contact_email"])
         text = text.replace("{{guides}}", guide_list_markdown(guides))
-        if "{{license}}" in text and not site["license"]:
+        if "{{license}}" in without_comments(text) and not site["license"]:
             problem(path, "this page uses {{license}}, but license is empty in data/site.yml. Name the "
                           "license there, or take out the paragraph that offers the data for reuse.")
         text = fill_citing_placeholders(text, site, last_updated())
+        for unknown in re.findall(r"\{\{\w*\}\}", without_comments(text)):
+            problem(path, f"{unknown} isn't a placeholder the site knows, so it would show as typed. "
+                          "Check its spelling against the list at the top of the file.")
         pages[name] = page_html(text)
     section = site["citing"]["about_section"]
     if section and "about" in pages and f'id="{section}"' not in pages["about"]:
@@ -799,12 +803,19 @@ def load_pages(site, guides):
     return pages
 
 
+def without_comments(text):
+    """A page's text without its <!-- ... --> notes to editors, which readers never see."""
+    return re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+
+
 def fill_citing_placeholders(text, site, version):
-    """{{license}}, {{site_url}}, {{updated}}, {{dataset_citation}}, and {{downloads}} in a page's text."""
+    """{{license}}, {{site_url}}, {{updated}}, {{dataset_citation}}, and the {{download_...}}
+    addresses in a page's text."""
     license_md = f"[{site['license']}]({site['license_url']})" if site["license_url"] else site["license"]
     text = text.replace("{{license}}", license_md)
     text = text.replace("{{dataset_citation}}", dataset_citation(site, version))
-    text = text.replace("{{downloads}}", downloads_markdown())
+    for placeholder, address in download_addresses().items():
+        text = text.replace("{{" + placeholder + "}}", address)
     return text.replace("{{site_url}}", site["url"]).replace("{{updated}}", version)
 
 
@@ -812,11 +823,13 @@ def dataset_citation(site, version):
     return site["citing"]["dataset_citation"].replace("{version}", version).replace("{address}", site["url"]).strip()
 
 
-def downloads_markdown():
-    """Links to the four download files, named from DOWNLOAD_NAME so the two never drift apart."""
-    links = [f"[{name}](downloads/{DOWNLOAD_NAME}-{name}.csv)" for name in ("guides", "places", "entries")]
-    return (f"[JSON](downloads/{DOWNLOAD_NAME}.json), or as CSV files of the {links[0]}, {links[1]}, "
-            f"and {links[2]}")
+def download_addresses():
+    """The address of each download file, by placeholder name. The words around the links live in
+    content/about.md; only the file names, which write_downloads also uses, are made here."""
+    addresses = {"download_json": f"downloads/{DOWNLOAD_NAME}.json"}
+    for name in CSV_NAMES:
+        addresses[f"download_{name}"] = f"downloads/{DOWNLOAD_NAME}-{name}.csv"
+    return addresses
 
 
 def unwrap_lines(body):
@@ -829,6 +842,7 @@ def unwrap_lines(body):
 
 
 DOWNLOAD_NAME = "back-over-the-range"
+CSV_NAMES = ("guides", "places", "entries")
 
 
 def csv_text(header, rows):
@@ -884,8 +898,8 @@ def write_downloads(site, guides, places, version, folder):
     }
     full = {"about": about, "guides": out_guides, "places": out_places, "entries": out_entries}
     (folder / f"{DOWNLOAD_NAME}.json").write_text(json.dumps(full, ensure_ascii=False, indent=1), encoding="utf-8")
-    for name, fields, rows in (("guides", GUIDE_FIELDS, out_guides), ("places", PLACE_FIELDS, out_places),
-                               ("entries", ENTRY_FIELDS, out_entries)):
+    tables = ((GUIDE_FIELDS, out_guides), (PLACE_FIELDS, out_places), (ENTRY_FIELDS, out_entries))
+    for name, (fields, rows) in zip(CSV_NAMES, tables):
         text = csv_text(fields, ([csv_cell(row[field]) for field in fields] for row in rows))
         # utf-8-sig so Excel shows accented letters correctly
         (folder / f"{DOWNLOAD_NAME}-{name}.csv").write_text(text, encoding="utf-8-sig")

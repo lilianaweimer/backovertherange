@@ -547,12 +547,22 @@ citing:
 ```
 
 Every line under `citing:` is needed; the check names any that are missing, and checks that About
-has the section named in `about_section`. On About, `{{dataset_citation}}` and `{{downloads}}` (the
-links to the files) are filled in too, so the project citation and file names are written once. The
-check also stops a `url` that doesn't start with `https://`, and a `license_url` with no `license`.
-Leave `license` empty to hide the license line in the footer and the "Free to reuse" line under each
-citation; the check then also asks you to take the reuse paragraph (the one with `{{license}}`) out
-of `content/about.md`, so About doesn't offer the data under no license.
+has the section named in `about_section`. On About, `{{dataset_citation}}` and the file addresses
+`{{download_json}}`, `{{download_guides}}`, `{{download_places}}`, and `{{download_entries}}` are
+filled in too, so the project citation and file names are written once, and the words around them
+stay yours to change:
+
+```markdown
+Download everything as [JSON]({{download_json}}), or as CSV files of the
+[guides]({{download_guides}}), [places]({{download_places}}), and [entries]({{download_entries}}).
+```
+
+A misspelled placeholder (anything in `{{ }}` that the site doesn't know) is reported by the check
+rather than shown as typed. Placeholders inside `<!-- -->` notes are ignored. The check also stops a
+`url` that doesn't start with `https://`, and a `license_url` with no `license`. Leave `license`
+empty to hide the license line in the footer and the "Free to reuse" line under each citation; the
+check then also asks you to take the reuse paragraph (the one with `{{license}}`) out of
+`content/about.md`, so About doesn't offer the data under no license.
 
 Each build also writes `dist/downloads/`: the same data as one JSON file and three CSV files
 (guides, places, and entries), without site-only fields like colors and photos. Places include their
