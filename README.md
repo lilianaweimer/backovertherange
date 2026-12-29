@@ -42,7 +42,7 @@ All the text on the site lives in plain files, so you never need to touch the HT
 - **About and Learn more:** `content/about.md` and `content/learn-more.md`. `{{guides}}` on Learn
   more becomes a list of every guide in `data/guides.yml`. Markdown; each `## Heading` becomes a
   section with its own link (`#/about/contact` jumps to the Contact section).
-- **A guide's page:** `summary`, `kind`, `covers` and `color` in `data/guides.yml`. `color` is that
+- **A guide's page:** `summary`, `kind`, `covers`, and `color` in `data/guides.yml`. `color` is that
   guide's map marker color. Places in more than one guide are grey.
 - **The words around picture galleries** (on place pages and collection pages): `gallery` in
   `data/site.yml`. `{book}` becomes the book's title, in italics, when every picture in the gallery
@@ -106,7 +106,7 @@ All the text on the site lives in plain files, so you never need to touch the HT
 
 ## Formatting
 
-[Prettier](https://prettier.io) keeps the HTML, CSS, JavaScript, YAML and Markdown consistently
+[Prettier](https://prettier.io) keeps the HTML, CSS, JavaScript, YAML, and Markdown consistently
 formatted, and the GitHub check fails if a file isn't. It needs Node 20 or newer; run `npm ci` once,
 then:
 
@@ -148,7 +148,7 @@ place's id. Use lowercase and dashes, and add the state so ids stay unique: `sis
   copy its latitude and longitude in decimal degrees. If the place isn't in GNIS, right-click the
   spot in [OpenStreetMap](https://www.openstreetmap.org) instead and set `precision: approximate` if
   you're unsure. West of Greenwich is negative.
-- `region`: the state or province. For a river, trail or range that crosses several, use a list:
+- `region`: the state or province. For a river, trail, or range that crosses several, use a list:
   `region: [Montana, North Dakota, South Dakota]`. It then shows under each one in Compare.
 - `parent` (optional): for a place inside another, like Golden Gate Park in San Francisco, the id of
   the place it's in: `parent: san-francisco-ca`. It gets its own marker and page, is listed under
@@ -156,8 +156,8 @@ place's id. Use lowercase and dashes, and add the state so ids stay unique: `sis
   about just that spot; keep the general intro in the parent's entry). Sub-places can nest. If you
   can't pin one down, leave `lat`/`lon` empty and it uses the parent's point, marked approximate.
 - `visited` (optional): if you've been there yourself. Write `yes` when you don't know when, or as
-  much of the date as you know: `2018`, `2018-07` or `2018-07-10`. Shown as "Visited", "Visited
-  2018", "Visited July 2018" or "Visited July 10, 2018". Leave it blank if you haven't been.
+  much of the date as you know: `2018`, `2018-07`, or `2018-07-10`. Shown as "Visited", "Visited
+  2018", "Visited July 2018", or "Visited July 10, 2018". Leave it blank if you haven't been.
 - `coords_source`: where the coordinates came from, e.g. `USGS GNIS 1659136` (the GNIS feature ID)
   or `OpenStreetMap`. Shown on the place page.
 - `precision`: `exact`, `approximate` (shown with a dashed outline), or `unknown`.
@@ -193,7 +193,7 @@ a new paragraph; two spaces at the end of a line make a line break.
   file with the same `place:`, e.g. `denver-co.md` and `denver-co-p17.md`. The place page shows one
   section per guide, with the passages in page order.
 - **Places the guide only names** ("…Aspen, Leadville and Gunnison…"): an entry with `guide`,
-  `place`, `name_in_guide` and `page` and no quote. The place page says "Mentioned by name only",
+  `place`, `name_in_guide`, and `page`, and no quote. The place page says "Mentioned by name only",
   plus your `summary:` if you add a few words of context. Places with no entry at all stay off the
   map unless "Include places with no guide entries yet" is ticked.
 - **Transcribing:** word for word, with the book's own spelling and punctuation, and no [sic].
@@ -226,7 +226,7 @@ a new paragraph; two spaces at the end of a line make a line break.
 guide: [Squoosh](https://squoosh.app), about 1600px on the long side, JPEG quality about 75). As a
 safety net, the build also shrinks any JPEG or PNG bigger than 1600px in the published site; the
 copy in `site/images/` is left as it is. The build also makes a small copy (720px) of every
-illustration for grids, cards and map popups, so a page of engravings stays quick; clicking one
+illustration for grids, cards, and map popups, so a page of engravings stays quick; clicking one
 opens the full picture. Those copies are cached in `.cache/thumbs/` (not committed).
 
 **Filing into folders (optional):** once there are lots of files, you can sort places and entries
@@ -262,9 +262,9 @@ To move a file on github.com, open it, click the pencil, and type the folder in 
 (`colorado/` then the name); GitHub makes the folder for you. Moving a file keeps its "added" date.
 
 **Illustrations:** each collection is a `.yml` file in `data/illustrations/`. A collection is one of
-three kinds: `book` (one guide's plates), `artist` (one engraver's work, from any book) or `archive`
-(a library's holding). Each book gets its own file named after the guide id (e.g. `wood-1889.yml`),
-and every engraving is listed **once**, in its book's file.
+three kinds: `book` (one guide's plates), `artist` (one engraver's work, from any book), or
+`archive` (a library's holding). Each book gets its own file named after the guide id (e.g.
+`wood-1889.yml`), and every engraving is listed **once**, in its book's file.
 
 Write the names signed on a plate under `signed:` and the firms stamped on it under `stamped:`, as
 many as it has. A collection that names them under `gathers:` (like `karst.yml`) then picks up every
@@ -313,7 +313,7 @@ items: []
   only on its collections' pages.
 - `page:` can be a number (`53`, `xii`) or a word (`frontispiece`, `facing p. 40`), shown as
   written.
-- Images can be `.jpg`, `.png` or `.webp`, in `site/images/` or a subfolder of it.
+- Images can be `.jpg`, `.png`, or `.webp`, in `site/images/` or a subfolder of it.
 - Clicking a picture opens it large, with the arrows stepping through the others on that page. Each
   one gets its own link, made from its file name
   (`#/illustrations/wood-1889?view=garden-of-the-gods`), so renaming an image file changes its link.
@@ -347,7 +347,10 @@ If it passes (green ✓), the site updates in a minute or two.
 ## Previewing on your own computer (optional)
 
 You need Python 3.9 to 3.13. (The pinned Pillow and PyYAML versions have no ready-made packages for
-3.14.) Type `python3`, not `python` (on a Mac, `python` can be the old Python 2).
+3.14.) Type `python3`, not `python` (on a Mac, `python` can be the old Python 2). To see which
+version is installed, run `python3 --version`. If it says 3.14 or newer, install 3.13 from
+[python.org](https://www.python.org/downloads/) and type `python3.13` in place of `python3` in the
+first line below.
 
 The first time, from the repository's folder:
 
@@ -359,7 +362,7 @@ python3 -m pip install -r requirements.txt
 
 The first two lines make a private Python setup outside the repository. Some Macs refuse
 `pip install` without one ("externally-managed-environment"). After that, in each new Terminal
-window:
+window, again from the repository's folder:
 
 ```
 source ~/.venvs/backovertherange/bin/activate
@@ -367,9 +370,10 @@ python3 scripts/serve.py
 ```
 
 Then open http://localhost:8000. The script builds the site, serves it, and rebuilds whenever you
-save a file under `data/`, `content/` or `site/`; reload the browser to see the change
-(`npm run dev` does the same). To build once without serving, run `python3 scripts/build.py`, or
-`python3 scripts/build.py --check` to check the data without writing anything.
+save a file under `data/`, `content/`, or `site/`; reload the browser to see the change
+(`npm run dev` does the same). The other commands need that `source` line first too. To build once
+without serving, run `python3 scripts/build.py`, or `python3 scripts/build.py --check` to check the
+data without writing anything.
 
 ## Publishing: one-time setup
 
