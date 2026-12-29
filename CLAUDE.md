@@ -14,11 +14,12 @@ the rules that are only for this project.
   a well-known package, before writing your own, and name any new package at the top of the PR with
   why it's needed. Anything used more than once becomes a shared function or CSS class. A true
   one-off can stay inline.
-- **Security checks never slip.** Keep passwords, keys, and tokens out of the code. Before adding a
-  package, check that it's well known, still looked after, and has no known security problems.
+- **Security checks never slip.** Never turn one off or skip it to get a PR through. Keep passwords,
+  keys, and tokens out of the code. Before adding a package, check that it's well known, still
+  looked after, and has no known security problems.
 - **Readable names.** In JavaScript and Python, write `place`, `entry`, `guide`, or `event`, not
-  `p`, `e`, `g`, or `x`. A loop counter like `i` is fine, and so are the `$` and `esc` helpers in
-  `site/app.js`.
+  `p`, `e`, or `g`. A loop counter like `i` is fine, and so are `x` and `y` for a position, and the
+  `$` and `esc` helpers in `site/app.js`.
 - **Always use braces on `if`,** early returns included, with the body on its own line. Python has
   no braces, but the body still gets its own line.
 - **No nested ternaries.** Write a plain `if` instead.

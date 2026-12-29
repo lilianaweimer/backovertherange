@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the names and ifs in this repository's own Python code.
+"""Check this repository's own Python code for short names and crowded lines.
 
     python3 scripts/check_python.py    # or `npm run lint`, which checks the JavaScript too
 
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FOLDERS = [ROOT / "scripts", ROOT / "tests"]
 MIN_NAME_LENGTH = 3
 # Short names that are fine. Add one only if it reads clearly on its own.
-ALLOWED_NAMES = {"i", "id", "_"}
+ALLOWED_NAMES = {"i", "id", "x", "y", "_"}
 
 
 def new_name(node):

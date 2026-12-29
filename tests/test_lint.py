@@ -67,6 +67,7 @@ class JavaScriptTest(unittest.TestCase):
             for (let i = 0; i < 3; i++) {
               $("map").append(esc(event.x));
             }
+            const moveTo = (x, y) => draw(x, y);
         """
         exit_code, output = check_javascript(code)
         self.assertEqual(exit_code, 0, output)
@@ -119,6 +120,8 @@ for i, place in enumerate(places):
         hide(place)
     else:
         place.y = 1
+for x, y in points:
+    draw(x, y)
 """
         self.assertEqual(check_python.find_problems(code), [])
 

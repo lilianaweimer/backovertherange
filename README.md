@@ -128,9 +128,9 @@ npm test      # the tests in tests/
 ```
 
 `npm run lint` fails on a name shorter than three letters (`p`, `el`), on JavaScript without braces,
-and on Python with an `if` and its body on one line. [ESLint](https://eslint.org) checks the
-JavaScript, and `scripts/check_python.py` checks the Python. A failure names the file, line, and
-problem:
+and on Python that puts two statements on one line, like an `if` and its body.
+[ESLint](https://eslint.org) checks the JavaScript, and `scripts/check_python.py` checks the Python.
+A failure names the file, line, and problem:
 
 ```
 scripts/build.py:42: the name 'p' is too short; write it out
@@ -141,12 +141,12 @@ allow another one that reads clearly on its own, add it to the list for its lang
 
 ```js
 // eslint.config.mjs
-exceptions: ["i", "$", "id", "on", "dx", "dy"],
+exceptions: ["i", "$", "id", "on", "x", "y", "dx", "dy"],
 ```
 
 ```python
 # scripts/check_python.py
-ALLOWED_NAMES = {"i", "id", "_"}
+ALLOWED_NAMES = {"i", "id", "x", "y", "_"}
 ```
 
 ## Adding data
@@ -371,6 +371,9 @@ Click the ✗, then **Details**, to read messages like:
 ```
 data/entries/wood-1889/sisson-ca.md: place 'sisson-ca' has no file. Create data/places/sisson-ca.md (copy templates/place.md).
 ```
+
+The same run checks names and braces and runs the tests (see
+[Names, braces, and tests](#names-braces-and-tests)), and those failures show up in the same place.
 
 If it passes (green ✓), the site updates in a minute or two.
 
