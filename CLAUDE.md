@@ -28,7 +28,12 @@ the rules that are only for this project.
 - **Name shared numbers and colors once.** Colors come from the variables at the top of
   `site/style.css`.
 - **Files under about 150 lines** where that works. It's a goal, not a requirement.
-- **Comments say why,** not what.
+- **Few comments.** Write code that's clear without them. Add one only when the reason isn't obvious
+  from the code, and keep it to a line or so. A longer one uses multiline syntax, like `/* */`, not
+  a stack of `//` lines. If something needs more explaining, make the code simpler first. After
+  that, explain a change in a comment on the PR, and how something works in the Developer docs in
+  Notion, starting from
+  [How the site works](https://app.notion.com/p/445990de904f81cca480c3d9927ff2a9).
 - **No leftover debugging lines.** Scripts that print their results can keep them.
 - **Fix old code as you touch it.** If a PR changes a file, it also brings that file up to these
   rules. No separate big cleanups.
@@ -76,7 +81,8 @@ python3 scripts/build.py
   after where it helps).
 - **PRs go into `main`,** never into another PR's branch. Each PR's author fixes its conflicts and
   answers its comments.
-- **Lili merges.** AI helpers never do.
+- **Lili merges,** lowest PR number first. AI helpers never do. A PR that can't follow that order
+  says so at the top, with why.
 
 ### Reviews
 
