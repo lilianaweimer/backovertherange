@@ -117,6 +117,38 @@ npm run format:check  # only report
 Long paragraphs, including transcribed quotes, are rewrapped at 100 columns; that only changes where
 the lines break in the file, not how the text reads on the site.
 
+## Names, braces, and tests
+
+Two more checks run on GitHub, and a failure in either stops the site from updating. Run them before
+opening a PR that changes code:
+
+```
+npm run lint  # names and braces
+npm test      # the tests in tests/
+```
+
+`npm run lint` fails on a name shorter than three letters (`p`, `el`), on JavaScript without braces,
+and on Python with an `if` and its body on one line. [ESLint](https://eslint.org) checks the
+JavaScript, and `scripts/check_python.py` checks the Python. A failure names the file, line, and
+problem:
+
+```
+scripts/build.py:42: the name 'p' is too short; write it out
+```
+
+A few short names are allowed, such as the loop counter `i` and the `$` helper in `site/app.js`. To
+allow another one that reads clearly on its own, add it to the list for its language:
+
+```js
+// eslint.config.mjs
+exceptions: ["i", "$", "id", "on", "dx", "dy"],
+```
+
+```python
+# scripts/check_python.py
+ALLOWED_NAMES = {"i", "id", "_"}
+```
+
 ## Adding data
 
 **A new guide:** add a block to `data/guides.yml`. Give it a short id like `baedeker-1909`, then
