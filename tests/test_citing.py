@@ -162,6 +162,16 @@ class DownloadsTest(unittest.TestCase):
         self.assertNotIn("quote_html", data["entries"][0])
         self.assertEqual(data["entries"][0]["quote"], "Denver.")
 
+    def test_very_long_quote_and_many_places_survive_both_formats(self):
+        long_quote = "Thence\nwestward " * 5000 + "\n\n| Miles |\n| --- |\n| 5 |"
+        places = {f"place-{number}": place(f"place-{number}", [entry(quote_md=long_quote)])
+                  for number in range(500)}
+        data = self.write(places)
+        self.assertEqual(len(data["entries"]), 500)
+        rows = read_csv(self.folder / f"{build.DOWNLOAD_NAME}-entries.csv")
+        self.assertEqual(len(rows), 500)
+        self.assertEqual(rows[0]["quote"], long_quote)
+
     def test_running_twice_overwrites_cleanly(self):
         self.write({"denver-co": place("denver-co")})
         data = self.write({})
@@ -204,6 +214,14 @@ class AboutPageTest(unittest.TestCase):
                       if "{{license}}" not in paragraph or paragraph.lstrip().startswith("<!--")]
         self.assertIn("{{license}}", paragraphs[0], "the note at the top of about.md should still name it")
         problems = self.problems_for_about("\n\n".join(paragraphs), license="", license_url="")
+        self.assertEqual(problems, [])
+
+    def test_citing_section_missing_from_about_is_reported(self):
+        problems = self.problems_for_about("## Citing the data\n\nText.\n")
+        self.assertTrue(any("about_section: using-and-citing-this-data" in problem for problem in problems))
+
+    def test_about_with_no_citing_section_name_set_is_not_checked(self):
+        problems = self.problems_for_about("## Anything\n\nText.\n", citing=CITING | {"about_section": ""})
         self.assertEqual(problems, [])
 
     def test_misspelled_placeholder_is_reported(self):
