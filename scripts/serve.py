@@ -2,9 +2,6 @@
 
     python3 scripts/serve.py            # http://localhost:8000
     python3 scripts/serve.py 8080       # another port
-
-Watches data/, content/, site/ and scripts/build.py. After a rebuild, reload the
-browser (a hard reload if the page looks stale). Stop with Ctrl-C.
 """
 
 import functools
@@ -22,7 +19,6 @@ POLL_SECONDS = 1.0
 
 
 def snapshot():
-    """Modification time of every watched file, so a change anywhere is noticed."""
     seen = {}
     for watched in WATCHED:
         files = [watched] if watched.is_file() else watched.rglob("*")
@@ -46,7 +42,6 @@ def build():
 
 
 def watch_and_rebuild(previous):
-    """'previous' is the snapshot taken before the first build, for the same reason as below."""
     while True:
         time.sleep(POLL_SECONDS)
         current = snapshot()
@@ -58,15 +53,12 @@ def watch_and_rebuild(previous):
             extra = f" and {len(changed) - 3} more" if len(changed) > 3 else ""
             print(f"Changed: {names}{extra}", flush=True)
             time.sleep(0.3)  # let the editor finish writing
-            # Compare against what was seen *before* building, so a file saved while the
-            # build was running still counts as changed and triggers the next rebuild.
+            # Taken before building, so a file saved during the build triggers another one.
             previous = snapshot()
             build()
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
-    """Serves dist/ without logging every request, and tells browsers not to cache."""
-
     def log_message(self, *args):
         pass
 
