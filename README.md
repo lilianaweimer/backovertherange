@@ -569,7 +569,8 @@ Each build also writes `dist/downloads/`: the same data as one JSON file and thr
 notes (the text below the second `---`). In the CSV files, a list becomes one cell with items split
 by semicolons, and true/false becomes yes/no. Quotes lose the line wrapping of the entry files, so
 each paragraph is one line; blank lines between paragraphs, and line breaks made with two trailing
-spaces, are kept.
+spaces, are kept. Tables, lists, quotes, headings, code, and HTML keep their lines exactly as
+written.
 
 ## Finding more guides
 
