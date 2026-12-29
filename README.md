@@ -446,8 +446,9 @@ Leave it empty and the counter stays hidden.
 
 To add a status or category, add it to the lists at the top of `scripts/build.py`. Give a status a
 label in `site/app.js` (`STATUS_LABELS`), and add it to one of the counts under "These places today"
-in `comparePage()`, or Compare leaves it out of them. Give a category an icon (below). Kinds of book
-need no setup: write any `kind:` in `data/guides.yml` and the site groups by it.
+in `comparePage()`, or Compare leaves it out of them. Its badge color is `.status-<name>` in
+`site/style.css`. Give a category an icon (below). Kinds of book need no setup: write any `kind:` in
+`data/guides.yml` and the site groups by it.
 
 ### Category icons
 
