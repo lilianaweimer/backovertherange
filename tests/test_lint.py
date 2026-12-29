@@ -1,10 +1,4 @@
-"""Check that `npm run lint` catches the names and braces the code rules ask for.
-
-    npm test
-
-Each test hands a snippet to the real check, so a settings change that quietly
-stops catching something fails here.
-"""
+"""Check that `npm run lint` catches the names and braces the code rules ask for."""
 
 import contextlib
 import io
@@ -21,7 +15,6 @@ import check_python  # needs the path above
 
 
 def check_javascript(code):
-    """Run ESLint on a snippet and return its exit code and output."""
     command = ["npx", "eslint", "--stdin", "--stdin-filename", "site/snippet.js"]
     result = subprocess.run(command, input=code, capture_output=True, text=True, cwd=ROOT)
     return result.returncode, result.stdout + result.stderr

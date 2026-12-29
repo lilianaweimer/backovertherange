@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-"""Check this repository's own Python code for short names and crowded lines.
+"""Check the Python code for short names and crowded lines, as part of `npm run lint`."""
 
-    python3 scripts/check_python.py    # or `npm run lint`, which checks the JavaScript too
-
-This is a small script because the usual tools leave gaps: Ruff has no name-length
-rule, and Pylint skips the names in lambdas and in loops outside a function.
-"""
+# Ruff has no name-length rule, and Pylint misses names in lambdas and top-level loops.
 
 import ast
 import os
@@ -15,12 +11,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FOLDERS = [ROOT / "scripts", ROOT / "tests"]
 MIN_NAME_LENGTH = 3
-# Short names that are fine. Add one only if it reads clearly on its own.
 ALLOWED_NAMES = {"i", "id", "x", "y", "_"}
 
 
 def new_name(node):
-    """Return the name this piece of code creates, if it creates one."""
     if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
         return node.id
     if isinstance(node, ast.arg):
@@ -31,15 +25,12 @@ def new_name(node):
 
 
 def find_problems(code):
-    """Return a (line number, message) pair for each problem, in line order.
-
-    Takes the file's raw bytes, so a file that isn't UTF-8 is reported like any other problem.
-    """
+    """Return a (line number, message) pair for each problem, in line order."""
     try:
         tree = ast.parse(code)
     except SyntaxError as error:
         return [(error.lineno or 1, f"can't be read as Python: {error.msg}")]
-    # Python counts columns in bytes too, so an accented letter doesn't throw off the slice below.
+    # `code` is bytes because Python counts col_offset in bytes.
     lines = code.splitlines()
     problems = []
     for node in ast.walk(tree):

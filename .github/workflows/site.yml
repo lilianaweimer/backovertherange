@@ -1,5 +1,3 @@
-# Checks the data on every change. On the main branch it also builds and
-# publishes the site to GitHub Pages. You shouldn't need to edit this file.
 name: Check and publish
 
 on:
