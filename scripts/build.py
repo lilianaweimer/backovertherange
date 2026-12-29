@@ -839,8 +839,16 @@ STRUCTURED_LINE = re.compile(
     r"|^#{1,6}(\s|$)"  # headings
     r"|^(?i:<(!--|/?(table|div|p|ul|ol|pre|blockquote|figure|details|script|style|textarea)\b))"  # HTML
 )
-# A block made only of link and footnote definitions. "[sic]: ..." inside a paragraph isn't one.
-DEFINITION = re.compile(r"^ {0,3}\[[^\]]+\]:\s*\S")
+# Link and footnote definitions. "[sic]: ..." inside a paragraph isn't one.
+DEFINITION = re.compile(r"^ {0,3}\[[^\]]+\]:(\s|$)")
+
+
+def is_definition_block(lines):
+    """True for a block made only of definitions, where Prettier may wrap a long one onto
+    indented lines below it."""
+    if not DEFINITION.match(lines[0]):
+        return False
+    return all(DEFINITION.match(line) or line[:1].isspace() for line in lines[1:])
 
 
 def unwrap_lines(body):
@@ -854,7 +862,7 @@ def unwrap_lines(body):
         block = blocks[index]
         lines = block.split("\n")
         structured = (in_fence or any(STRUCTURED_LINE.match(line) for line in lines)
-                      or all(DEFINITION.match(line) for line in lines))
+                      or is_definition_block(lines))
         if sum(1 for line in lines if FENCE.match(line)) % 2 == 1:
             in_fence = not in_fence
         if not structured:

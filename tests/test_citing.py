@@ -257,6 +257,12 @@ class UnwrapTest(unittest.TestCase):
                       "<!--\nCheck\nthis date\n-->", "<PRE>\nMiles  Place\n5      Manitou\n</PRE>"):
             self.assertEqual(build.unwrap_lines(block), block, block)
 
+    def test_definitions_that_prettier_wrapped_keep_their_lines(self):
+        block = ('[w]: https://example.org/wood\n[i]:\n  https://example.org/ingersoll\n'
+                 '  "The Ingersoll guide to the Rocky Mountains, eighteen eighty three edition"\n'
+                 "[c]: https://example.org/c")
+        self.assertEqual(build.unwrap_lines(block), block)
+
     def test_prose_that_only_looks_like_markup_is_still_unwrapped(self):
         self.assertEqual(build.unwrap_lines("Engine\n#12 pulled the train."), "Engine #12 pulled the train.")
         self.assertEqual(build.unwrap_lines("Water\n<sup>1</sup> here."), "Water <sup>1</sup> here.")
