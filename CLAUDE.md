@@ -1,46 +1,87 @@
 # Rules for working on Back Over the Range
 
-These rules apply to anyone changing this repository, people and AI helpers alike. The guiding rule:
-**a human is reading this code.**
+These rules apply to anyone changing this repository, people and AI helpers alike. The number one
+rule: **remember a human is reviewing this code.**
+
+Lili's [Code rules](https://app.notion.com/p/445990de904f81e19d75d776c1a6a399) page in Notion covers
+all of Lili's code projects and is the current version. Read it before writing code or opening a PR.
+If it differs from this file, the page wins. Below is a summary for anyone who can't open it, plus
+the rules that are only for this project.
 
 ## Code
 
+- **Keep it simple.** Pick the simplest thing that does the job. Reuse code that already exists, or
+  a well-known package, before writing your own, and name any new package at the top of the PR with
+  why it's needed. Anything used more than once becomes a shared function or CSS class. A true
+  one-off can stay inline.
+- **Security checks never slip.** Keep passwords, keys, and tokens out of the code. Before adding a
+  package, check that it's well known, still looked after, and has no known security problems.
 - **Readable names.** In JavaScript and Python, write `place`, `entry`, `guide`, or `event`, not
-  `p`, `e`, `g`, or `x`. A plain `i` loop index is fine.
-- **Always use braces on `if`.** No single-line `if` statements; use a block.
-- **Fix old code as you touch it.** Some older code still has short names and single-line `if`s. If
-  a PR changes a file, it also fixes those in that file.
-- **Don't repeat yourself.** Anything used more than once becomes a shared function or CSS class. A
-  true one-off can stay inline.
+  `p`, `e`, `g`, or `x`. A loop counter like `i` is fine, and so are the `$` and `esc` helpers in
+  `site/app.js`.
+- **Always use braces on `if`,** early returns included, with the body on its own line. Python has
+  no braces, but the body still gets its own line.
+- **No nested ternaries.** Write a plain `if` instead.
+- **No bare `true` or `false` arguments** that change what a function does. Use two functions or a
+  named choice.
+- **Name shared numbers and colors once.** Colors come from the variables at the top of
+  `site/style.css`.
+- **Files under about 150 lines** where that works. It's a goal, not a requirement.
+- **Comments say why,** not what.
+- **No leftover debugging lines.** Scripts that print their results can keep them.
+- **Fix old code as you touch it.** If a PR changes a file, it also brings that file up to these
+  rules. No separate big cleanups.
+
+## Only for this project
+
 - **Words stay out of code.** Text a reader sees and Lili might want to change goes in
   `content/*.md` or `data/*.yml`, never hard-coded in `site/app.js`, `site/index.html`, or
   `scripts/`.
 - **No emoji on the site.** Decoration is the GeoCities GIFs in `site/images/` or plain text.
+  Category icons are [Phosphor](https://phosphoricons.com), fill style.
 - **Works on phone and desktop.** Check both for every change to how the site looks.
 - **Don't hard-code the region.** The site starts in the American West but may grow beyond it.
 
 ## Writing
 
 - **Oxford commas everywhere:** site text, comments, commit messages, and PRs.
-- **Document every new data field or how-to** in the README and on the Notion planning page, in
-  detail, with sample code blocks.
+- **Short labels.** Keep buttons, menus, and helper lines short. The guides' passages and the pages
+  people come to read aren't covered.
+- **Keep the README up to date,** and **document every new data field or how-to** in the README and
+  on the Notion planning page, in detail, with sample code blocks.
 
-## Before opening a PR
+## Before each commit
 
 Run the same checks GitHub runs (use `python3`; `python` is 2.7 on Lili's computer):
 
 ```
 npm run format          # Prettier: formats HTML, CSS, JS, YAML, and Markdown
 npm run format:check
+npm run lint            # names and braces
+npm test
 python3 scripts/build.py
 ```
 
 ## Pull requests
 
-- **Keep PRs under about 400 lines of code.** Split bigger work. Lili's data-entry PRs don't count,
-  and neither do mechanical cleanups such as renames across a whole file.
+- **Small commits,** with one thing in each.
+- **Test the sad path.** Every PR tests what happens when things go wrong.
+- **Keep PRs under about 400 lines of code.** A bigger PR says why at the top. Lili's data-entry PRs
+  don't count, and neither do mechanical cleanups such as renames across a whole file.
 - **Screenshots** of desktop and phone for every PR that changes how the site looks (before and
   after where it helps).
-- **Review loop.** After opening a PR, get a Codex review. Fix its findings, then comment
-  `@codex review` again, and repeat until Codex has no major findings. If Codex is unavailable, run
-  a fresh Claude review instead, the same way.
+- **PRs go into `main`,** never into another PR's branch. Each PR's author fixes its conflicts and
+  answers its comments.
+- **Lili merges.** AI helpers never do.
+
+### Reviews
+
+1. Open the PR as a draft. It stays one until its reviews are done.
+2. Get an independent review from a reviewer that didn't write the PR. It always looks for security
+   problems. Fix what it finds, and have a fresh reviewer check the fixes.
+3. When that review is clean, comment `@codex review` once. A 👍 on the PR or a "Didn't find any
+   major issues" comment means it's clean; the ✅ Completed check only means it ran. Ask again only
+   if the fixes changed a lot, or touched saved data. PRs that only change docs or wording skip
+   Codex. While Codex is out of usage, the independent review stands in for it.
+4. Post a summary only when a review found something, and a short wrap-up when all the reviews are
+   done. Then mark the PR ready, which means ready for Lili.
