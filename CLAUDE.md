@@ -48,8 +48,9 @@ the rules that are only for this project.
 - **Oxford commas everywhere:** site text, comments, commit messages, and PRs.
 - **Short labels.** Keep buttons, menus, and helper lines short. The guides' passages and the pages
   people come to read aren't covered.
-- **Keep the README up to date,** and **document every new data field or how-to** in the README and
-  on the Notion planning page, in detail, with sample code blocks.
+- **Keep the README up to date** in the same PR that changes setup, commands, or features, and
+  **document every new data field or how-to** in the README and on the Notion planning page, in
+  detail, with sample code blocks.
 
 ## Before each commit
 
@@ -66,7 +67,9 @@ python3 scripts/build.py
 ## Pull requests
 
 - **Small commits,** with one thing in each.
-- **Test the sad path.** Every PR tests what happens when things go wrong.
+- **Test the sad path.** Every PR tests what happens when things go wrong. That includes edge cases,
+  like empty, missing, or extreme values, and regressions. A bug fix adds a test that fails without
+  the fix, and tests for what already worked still pass.
 - **Keep PRs under about 400 lines of code.** A bigger PR says why at the top. Lili's data-entry PRs
   don't count, and neither do mechanical cleanups such as renames across a whole file.
 - **Screenshots** of desktop and phone for every PR that changes how the site looks (before and
@@ -79,10 +82,11 @@ python3 scripts/build.py
 
 1. Open the PR as a draft. It stays one until its reviews are done.
 2. Get an independent review from a reviewer that didn't write the PR. It always looks for security
-   problems. Fix what it finds, and have a fresh reviewer check the fixes.
+   problems, like exposed keys and unchecked input. Fix what it finds, and have a fresh reviewer
+   check the fixes.
 3. When that review is clean, comment `@codex review` once. A 👍 on the PR or a "Didn't find any
    major issues" comment means it's clean; the ✅ Completed check only means it ran. Ask again only
-   if the fixes changed a lot, or touched saved data. PRs that only change docs or wording skip
-   Codex. While Codex is out of usage, the independent review stands in for it.
+   if the fixes changed more than about 100 lines, or touched saved data. PRs that only change docs
+   or wording skip Codex. While Codex is out of usage, the independent review stands in for it.
 4. Post a summary only when a review found something, and a short wrap-up when all the reviews are
    done. Then mark the PR ready, which means ready for Lili.
