@@ -100,8 +100,9 @@ img {
   font-size: 0.88em;
 }
 /* The · between items: a little extra room on the right, where the font sets it tight. */
+/* The dot between bits of a line, with the same space on both sides. */
 .sep {
-  margin-right: 0.25em;
+  margin: 0 0.15em;
 }
 
 /* ---- Header, menu, marquee ---- */
@@ -169,6 +170,9 @@ img {
 }
 .marquee {
   display: block;
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
   background: var(--ink);
   color: #ffe27a;
   font-family: var(--heading);
@@ -176,10 +180,6 @@ img {
   font-weight: 600;
   padding: 5px 0;
   border-bottom: 3px ridge var(--sage-dark);
-}
-.marquee {
-  overflow: hidden;
-  white-space: nowrap;
 }
 .marquee-track {
   display: inline-flex;
@@ -189,8 +189,44 @@ img {
 .marquee-track span {
   flex: none;
 }
-.marquee:hover .marquee-track {
+/* Pointing at the text holds it still for reading. Only the text counts, not the
+   pause button, so pressing play starts it moving again right away. Phones have no
+   real hover (a tap leaves one stuck), so they rely on the button alone. */
+.marquee.paused .marquee-track {
   animation-play-state: paused;
+}
+@media (hover: hover) {
+  .marquee-track:hover {
+    animation-play-state: paused;
+  }
+}
+/* The small beveled pause button at the right end of the marquee. */
+.marquee-pause {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--sage-light);
+  border: 2px outset var(--sage-mid);
+  cursor: pointer;
+}
+.marquee-pause:active,
+.marquee-pause[aria-pressed="true"] {
+  border-style: inset;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 @keyframes marquee {
   from {
@@ -213,6 +249,9 @@ img {
   }
   .marquee-track [aria-hidden="true"] {
     display: none;
+  }
+  .marquee-pause {
+    display: none; /* nothing moves, so nothing to pause */
   }
 }
 
@@ -268,7 +307,8 @@ button.btn {
   margin: 0 0 12px;
 }
 .field input,
-.field select {
+.field select,
+.sort-by select {
   font-family: var(--body);
   font-size: 16px;
   padding: 6px 8px;
@@ -288,6 +328,71 @@ button.btn {
   vertical-align: 0;
   flex: none;
 }
+/* An icon for a kind of place (site/images/categories/), drawn in the current text color. */
+.category-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+/* A place's badge: its guide's color with the icon for its kind of place on top. */
+.place-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 7px;
+  flex: none;
+  vertical-align: middle;
+  color: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+}
+.place-badge .category-icon {
+  width: 62%;
+  height: 62%;
+}
+.place-badge.approximate {
+  border-style: dashed;
+}
+.place-badge.no-entries {
+  color: var(--ink);
+  opacity: 0.75;
+}
+/* On the map, keep in step with MARKER_SIZE in app.js. */
+.place-marker .place-badge {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+}
+/* A row of buttons or tags that wraps onto more lines when it runs out of room. */
+.category-buttons,
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.category-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px;
+  font: 600 14px var(--heading);
+  color: var(--ink);
+  cursor: pointer;
+  background: var(--sage-light);
+  border: 2px outset var(--sage-mid);
+}
+.category-button[aria-pressed="true"] {
+  background: var(--sage);
+  border-style: inset;
+}
 .dot.dashed {
   background: var(--paper);
   border-style: dashed;
@@ -301,9 +406,22 @@ button.btn {
   border: 2px outset var(--sage-mid);
   background: var(--sage-light);
 }
-.status-unknown {
+.status-extant {
+  background: var(--cream);
+  border-color: #d9c58a;
+}
+.status-unknown,
+.status-not-researched {
   background: #eee;
   border-color: #ddd;
+}
+.status-not-researched {
+  font-weight: 600;
+  color: var(--ink-mute);
+}
+.mention {
+  font-style: italic;
+  color: var(--ink-soft);
 }
 .status-gone,
 .status-ghost-town {
@@ -357,7 +475,8 @@ button.btn {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.checks {
+.checks,
+.category-filter {
   border: 0;
   padding: 0;
   margin: 0;
@@ -366,7 +485,8 @@ button.btn {
   gap: 4px;
   font-size: 17px;
 }
-.checks legend {
+.checks legend,
+.category-filter legend {
   font: 13px var(--heading);
   color: var(--ink-soft);
   margin-bottom: 4px;
@@ -380,8 +500,84 @@ button.btn {
   font: 13px var(--heading);
   color: var(--ink-soft);
   margin: 0;
+}
+
+/* The filters and sort, shared by the map's sidebar and the Places page. */
+.filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.filter-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.filter-search {
+  grid-column: 1 / -1;
+}
+/* Let the menus shrink to their column instead of pushing past the edge on a phone. */
+.filter-row .field,
+.filter-row input,
+.filter-row select {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.count-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
   padding-top: 10px;
   border-top: 1px solid var(--rule);
+}
+.sort-by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 13px var(--heading);
+  color: var(--ink-soft);
+}
+.sort-note {
+  flex-basis: 100%;
+  margin: 0;
+  font: 13px var(--heading);
+  color: var(--ink-soft);
+}
+
+/* On the Places page the filters sit in a box above the table, folded on a phone. */
+.filter-box {
+  margin: 0 0 6px;
+  padding: 14px 16px;
+  border: 3px ridge #9dbf8e;
+  background: rgba(255, 250, 234, 0.85);
+}
+.filter-box > summary {
+  font: 600 16px var(--heading);
+  cursor: pointer;
+}
+.filter-box[open] > summary {
+  margin-bottom: 12px;
+}
+.filter-box .filter-row {
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+}
+.filter-box .filter-search {
+  grid-column: auto;
+}
+#count-slot .count-row {
+  padding-top: 4px;
+  margin-bottom: 10px;
+  border-top: 0;
+}
+.faded-row td {
+  opacity: 0.55;
+}
+.in-parent {
+  display: block;
+  font-size: 14px;
 }
 .place-list {
   list-style: none;
@@ -478,6 +674,12 @@ button.btn {
   display: flex;
   align-items: center;
 }
+.key-heading {
+  margin-top: 4px;
+}
+.key-items .category-icon {
+  margin: 0 8px 0 0;
+}
 .key em {
   font-family: var(--body);
   font-size: 15px;
@@ -511,6 +713,13 @@ button.btn {
   font-style: italic;
   font-size: 13px;
   color: var(--ink-mute);
+}
+.popup-kind {
+  display: flex;
+  align-items: center;
+  font: 700 12px var(--heading);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .popup-name {
   font: 700 16px var(--heading);
@@ -603,18 +812,26 @@ details summary {
   font: 600 15px var(--heading);
   cursor: pointer;
 }
-.illus-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 360px));
-  gap: 14px;
-  margin-bottom: 18px;
-}
 .illus {
   margin: 0;
 }
+/* Every picture in a row stands the same height, bottom-aligned so the captions line up, and
+   its frame hugs the picture whatever its shape. */
+.illus .zoom {
+  display: flex;
+  align-items: flex-end;
+  height: var(--tile-height);
+}
+.illus .img-missing {
+  aspect-ratio: auto;
+  height: var(--tile-height);
+}
 .illus img {
   display: block;
-  width: 100%;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
   border: 3px ridge var(--rule);
   background: var(--paper);
 }
@@ -633,22 +850,209 @@ details summary {
   font: 13px var(--heading);
 }
 .illus-grid {
+  --tile-height: 180px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 18px 16px;
+  align-items: start;
 }
-.illus-link,
-.illus-link:visited {
-  color: inherit;
-  text-decoration: none;
+/* A picture that opens the large view when clicked. */
+.zoom {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
 }
-.photo {
-  margin: 0 0 12px;
+.zoom:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
 }
+.entry-illus .zoom {
+  width: auto;
+  max-width: 100%;
+}
+.entry-illus .zoom img {
+  display: block;
+}
+
+/* A collection's page: the title and intro, then its pictures, filling from the left. */
+.collection-head {
+  margin-bottom: 18px;
+  max-width: 46rem;
+}
+.collection-head.with-cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  gap: 24px;
+  max-width: 60rem;
+  align-items: start;
+}
+/* A framed picture that fills its column. */
+.collection-cover,
 .photo img {
   display: block;
   width: 100%;
   border: 3px ridge var(--rule);
+}
+/* ---- The large view of a picture ---- */
+
+body.lb-open {
+  overflow: hidden;
+}
+.lightbox {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 12px 16px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: hidden;
+}
+.lightbox[open] {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "count count close"
+    "prev stage next"
+    "cap cap cap";
+  gap: 10px;
+}
+.lightbox::backdrop {
+  background: rgba(24, 30, 20, 0.92);
+}
+.lb-close {
+  grid-area: close;
+  justify-self: end;
+  gap: 6px;
+  white-space: nowrap;
+}
+.lb-count {
+  grid-area: count;
+  align-self: center;
+  margin: 0;
+  font: 600 14px var(--heading);
+  color: var(--cream);
+}
+.lb-stage {
+  grid-area: stage;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+.lb-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border: 4px ridge var(--rule);
+  background: var(--paper);
+  transition: opacity 0.15s;
+}
+.lb-stage img.loading {
+  opacity: 0.4;
+}
+.lb-arrow {
+  align-self: center;
+  justify-content: center;
+  width: 52px;
+  min-height: 64px;
+  font-size: 32px;
+  line-height: 1;
+}
+.lb-arrow[hidden] {
+  display: none;
+}
+.lb-prev {
+  grid-area: prev;
+}
+.lb-next {
+  grid-area: next;
+  justify-self: end;
+}
+.lb-caption {
+  grid-area: cap;
+  justify-self: center;
+  width: min(100%, 52rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  background: var(--paper);
+  border: 4px ridge #9dbf8e;
+}
+.lb-text {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.lb-text strong {
+  font: 700 18px var(--heading);
+}
+.lb-caption .buttons {
+  margin: 0;
+}
+.lb-caption .buttons:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-stage img {
+    transition: none;
+  }
+}
+@media (max-width: 760px) {
+  /* Phones: the picture fills the screen; arrows sit under it (or swipe). */
+  .lightbox {
+    padding: 8px 8px 10px;
+  }
+  .lightbox[open] {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "count close"
+      "stage stage"
+      "prev next"
+      "cap cap";
+    gap: 8px;
+  }
+  .lb-arrow {
+    width: 64px;
+    min-height: 44px;
+    font-size: 26px;
+  }
+  .lb-close-word {
+    display: none;
+  }
+  .lb-caption {
+    padding: 8px 12px;
+  }
+  .lb-text {
+    font-size: 16px;
+  }
+  .collection-head.with-cover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .collection-cover {
+    max-width: 200px;
+  }
+  /* Two pictures across on a phone; tap one to see it large. */
+  .illus-grid {
+    --tile-height: 140px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+  }
+}
+.photo {
+  margin: 0 0 12px;
 }
 .photo figcaption {
   font-size: 14px;
@@ -659,11 +1063,6 @@ details summary {
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-}
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 .approx {
   font-style: italic;
@@ -721,7 +1120,9 @@ details summary {
   margin: 0;
 }
 
-.guide-list {
+/* A list without bullets or indent. */
+.guide-list,
+.sub-places {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -763,12 +1164,23 @@ details summary {
   color: var(--ink-mute);
   text-align: center;
 }
+/* A real cover photo keeps its own shape, inside the same frame. */
+.guide-head img.cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  align-self: start;
+  aspect-ratio: auto;
+}
 .guide-head .cover .dot {
   width: 40px;
   height: 40px;
   margin: 0;
 }
 
+.cards-heading {
+  margin: 22px 0 10px;
+}
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -889,21 +1301,31 @@ img.new {
   body {
     font-size: 17px;
   }
+  /* A more compact header, so the map and search show sooner on a phone. */
   .site-head {
-    padding: 14px 16px;
+    padding: 8px 12px 10px;
+    gap: 6px 12px;
   }
   .site-title {
-    font-size: 26px;
+    font-size: 22px;
+  }
+  .tagline {
+    font-size: 15px;
+  }
+  .brand {
+    flex-basis: 200px;
   }
   .header-gif {
-    height: 52px;
+    height: 40px;
+    margin-right: -6px;
   }
   .main-nav {
-    gap: 4px;
-    font-size: 14px;
+    gap: 3px;
+    font-size: 13px;
   }
   .main-nav a {
-    padding: 6px 9px;
+    padding: 4px 7px;
+    border-width: 2px;
   }
   .map-page {
     flex-direction: column-reverse;
@@ -957,6 +1379,59 @@ img.new {
     display: block;
     overflow-x: auto;
   }
+  .filter-box {
+    padding: 12px;
+  }
+  .filter-box .filter-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filter-box .filter-search {
+    grid-column: 1 / -1;
+  }
+  /* Places: one stacked row per place instead of four columns. */
+  #places-table,
+  #places-table tbody,
+  #places-table tr,
+  #places-table td {
+    display: block;
+  }
+  #places-table thead {
+    display: none;
+  }
+  #places-table tr {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  #places-table td {
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+    color: var(--ink-mute);
+  }
+  #places-table td:first-child {
+    font-size: 17px;
+    color: inherit;
+  }
+  #places-table td:nth-child(2):not(:empty)::after {
+    content: " ·";
+  }
+  #places-table td:nth-child(3)::after {
+    content: " · ";
+  }
+  #places-table td:nth-child(2),
+  #places-table td:nth-child(3),
+  #places-table td:nth-child(4) {
+    display: inline;
+  }
+  #places-table .status {
+    font-size: 10px;
+    padding: 0 5px;
+    border-width: 1px;
+    vertical-align: 2px;
+  }
+  #places-table td:nth-child(3) br {
+    display: none;
+  }
 }
 
 /* Cite this page */
@@ -967,11 +1442,6 @@ img.new {
 }
 
 /* Sub-places */
-.sub-places {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
 .sub-places li {
   margin: 0.35em 0;
 }
@@ -1060,8 +1530,28 @@ details.guide-section {
 .facts-box p {
   margin: 0.2rem 0;
 }
-.facts-box p:first-child {
+.facts-box p:nth-child(2) {
   font-size: 1.1rem;
+}
+.facts-box .facts-head {
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-mute);
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.intro {
+  margin: -0.4rem 0 0.9rem;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+.th-note {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ink-mute);
 }
 .entry-illus {
   margin: 0 0 0.8rem;
@@ -1159,4 +1649,57 @@ details.more-filters {
 .more-count {
   font-weight: 400;
   color: #2e6b26;
+}
+
+/* The small map on a place page, in the "today" box. */
+.minimap {
+  height: 240px;
+  border: 2px inset #9dbf8e;
+}
+.minimap-link {
+  margin: 4px 0 0;
+  text-align: right;
+  font-size: 15px;
+}
+/* Nearby places are small dots in their guide's color, so this place stands out. */
+.place-marker.nearby .place-badge {
+  transform: scale(0.4);
+  opacity: 0.85;
+}
+.place-marker.nearby .category-icon {
+  visibility: hidden;
+}
+.minimap .leaflet-control-attribution {
+  font-size: 11px;
+}
+.place-marker.here .place-badge {
+  outline: 3px solid var(--paper);
+  box-shadow:
+    0 0 0 5px var(--ink),
+    0 2px 6px rgb(0 0 0 / 50%);
+}
+@media (max-width: 760px) {
+  .minimap {
+    height: 200px;
+  }
+}
+
+/* Filter and sort menus above a shorter list, such as the Guides page or a collection's pictures. */
+.list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 0 0 8px;
+}
+.list-controls .field {
+  flex: 0 1 200px;
+  min-width: 0;
+}
+.list-count {
+  margin: 0 0 12px;
+}
+@media (max-width: 760px) {
+  .list-controls .field {
+    flex: 1 1 40%;
+  }
 }

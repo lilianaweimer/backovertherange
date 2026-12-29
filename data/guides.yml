@@ -6,6 +6,11 @@
 # kind:  what sort of book, in your own words, e.g. Railroad guide, Road guide,
 #        Travelogue, Route 66 guide. Same words = grouped together on the site.
 # color: the map marker color for this guide, like #4B5632 (from the cover)
+# cover: optional photo of the book's cover, e.g. cover: wood-1889-cover.jpg
+#        Put the file in site/images/ first. Leave it out to show the plain placeholder.
+# complete: optional. Put "complete: true" once every page of the book has been entered.
+#        Until then, Compare shows "—" for places the book hasn't been checked for,
+#        instead of "Not in this guide".
 # summary: a few factual sentences for the guide's page (Markdown works)
 # read_more: optional list of related books or articles, one per line, in quotes:
 #   read_more:
@@ -24,6 +29,7 @@
   kind: Railroad guide
   color: "#4B5632"
   covers: Colorado to Puget Sound
+  cover: covers/range-cover.jpg
   scan_url: "https://archive.org/details/overrangetogolde02wood/" # Internet Archive link
   hathitrust_url: "" # optional
   summary: >
@@ -42,6 +48,7 @@
   kind: Travelogue
   color: "#5A231D"
   covers: Colorado and the Rockies
+  cover: covers/crest-cover.jpg
   scan_url: "https://archive.org/details/crestofcontinent0000erne/"
   hathitrust_url: ""
   summary: >

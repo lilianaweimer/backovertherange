@@ -1,0 +1,75 @@
+title: Over the Range to the Golden Gate
+kind: book
+guide: wood-1889 # covers every item below
+dates: 1880s
+items:
+  - title: Over the Range.
+    file: illustrations/wood-1889/000-over-the-range.webp
+    page: frontispiece
+  - title: Bird's-Eye View of Denver.
+    file: illustrations/wood-1889/006-birds-eye-denver.webp
+    page: 6
+    place: denver-co
+  - title: Ornament
+    file: illustrations/wood-1889/007-ornament.webp
+    page: 7
+  - title: View of Fourteenth Street, Denver.
+    file: illustrations/wood-1889/008-fourteenth-street.webp
+    page: 8
+    place: denver-co
+  - title: The High School Building, Denver.
+    file: illustrations/wood-1889/010-high-school.webp
+    page: 10
+    place: denver-co
+  - title: View of Public Buildings, Denver.
+    file: illustrations/wood-1889/012-public-buildings.webp
+    page: 12
+    place: denver-co
+  - title: First Congregational Church, Denver.
+    file: illustrations/wood-1889/014-first-congregational-church.webp
+    page: 14
+    place: denver-co
+  - title: Arapahoe County Court House, Denver.
+    file: illustrations/wood-1889/015-arapahoe-county-courthouse.webp
+    page: 15
+    place: denver-co
+  - title: Colorado's State Capitol Building, Denver.
+    file: illustrations/wood-1889/016-co-state-capitol.webp
+    page: 16
+    place: denver-co
+  - title: Palmer Lake.
+    file: illustrations/wood-1889/018-palmer-lake.webp
+    page: 18
+    place: palmer-lake-co
+  - title: Denver & Rio Grande Railroad Depot and Pike's Peak.
+    file: illustrations/wood-1889/020-drg-depot-pikes.webp
+    page: 20
+    place: colorado-springs-co
+  - title: Rainbow Falls.
+    file: illustrations/wood-1889/021-rainbow-falls.webp
+    page: 21
+    place: manitou-springs-co
+  - title: Gateway to the Garden of the Gods.
+    file: illustrations/wood-1889/022-garden-of-the-gods.webp
+    page: 22
+    place: colorado-springs-co
+  - title: Manitou Springs and Pike's Peak.
+    file: illustrations/wood-1889/024-manitou-pikes-peak.webp
+    page: 24
+    place: manitou-springs-co
+  - title: The Seven Falls, Cheyenne Cañon.
+    file: illustrations/wood-1889/025-seven-falls.webp
+    page: 25
+    place: cheyenne-mountain-co
+  - title: Glimpse of Pike's Peak.
+    file: illustrations/wood-1889/026-pikes-peak.webp
+    page: 26
+    place: pikes-peak-co
+  - title: In the Garden of the Gods.
+    file: illustrations/wood-1889/028-garden-of-the-gods.webp
+    page: 28
+    place: colorado-springs-co
+  - title: A Donkey Brigade.
+    file: illustrations/wood-1889/030-donkey-brigade.webp
+    page: 30
+    place: manitou-springs-co
