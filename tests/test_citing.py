@@ -210,6 +210,11 @@ class AboutPageTest(unittest.TestCase):
         problems = self.problems_for_about("## Using and citing this data\n\n[JSON]({{download_jsno}})\n")
         self.assertTrue(any("{{download_jsno}}" in problem for problem in problems))
 
+    def test_placeholder_with_spaces_or_dashes_is_reported(self):
+        for typed in ("{{ license }}", "{{download-json}}", "{{Download JSON}}"):
+            problems = self.problems_for_about(f"## Using and citing this data\n\n{typed}\n")
+            self.assertTrue(any(typed in problem for problem in problems), typed)
+
     def test_project_citation_matches_the_download_and_has_no_dangling_space(self):
         self.assertEqual(self.fill("{{dataset_citation}}", url=""), "Back Over the Range. Dataset, version 2026-12-29.")
 

@@ -792,7 +792,7 @@ def load_pages(site, guides):
             problem(path, "this page uses {{license}}, but license is empty in data/site.yml. Name the "
                           "license there, or take out the paragraph that offers the data for reuse.")
         text = fill_citing_placeholders(text, site, last_updated())
-        for unknown in re.findall(r"\{\{\w*\}\}", without_comments(text)):
+        for unknown in re.findall(r"\{\{[^{}]*\}\}", without_comments(text)):
             problem(path, f"{unknown} isn't a placeholder the site knows, so it would show as typed. "
                           "Check its spelling against the list at the top of the file.")
         pages[name] = page_html(text)
