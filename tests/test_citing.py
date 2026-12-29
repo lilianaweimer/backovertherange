@@ -268,6 +268,7 @@ class UnwrapTest(unittest.TestCase):
         self.assertEqual(build.unwrap_lines("Water\n<sup>1</sup> here."), "Water <sup>1</sup> here.")
         self.assertEqual(build.unwrap_lines("The sign read\n[sic]: no wood\nfor sale."),
                          "The sign read [sic]: no wood for sale.")
+        self.assertEqual(build.unwrap_lines("[illegible]:\nthe ford\nwas deep"), "[illegible]: the ford was deep")
 
     def test_real_table_entry_keeps_every_row(self):
         path = build.ROOT / "data" / "entries" / "wood-1889" / "02-denver-to-pueblo" / "manitou-co.md"
