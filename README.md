@@ -532,24 +532,33 @@ license_url: https://creativecommons.org/licenses/by/4.0/
 
 citing:
   heading: Cite this page
+  title: "“{name}.”" # how a place's name is written in its citation
   citation: "{title} Back Over the Range. Accessed {date}. {address}"
   copy_button: Copy citation
+  copied: Copied!
   copy_prompt: "Copy this:" # shown if the browser can't copy on its own
   reuse: Free to reuse under {license} with credit.
   details_link: Downloads and details
   footer: Data {license}
   footer_link: Cite or download
+  about_section: using-and-citing-this-data # the About section the links open
+  no_license: a license still to be chosen # on About when license is empty
   dataset_citation: "Back Over the Range. Dataset, version {version}. {address}"
   dataset_notes: Quotes are transcribed from public-domain guides; ...
 ```
 
-Every line under `citing:` is needed; the check names any that are missing. The check also stops a
-`url` that doesn't start with `https://`, and a `license_url` with no `license`. Leave `license`
-empty to hide the license line in the footer and the "Free to reuse" line under each citation.
+Every line under `citing:` is needed; the check names any that are missing, and checks that About
+has the section named in `about_section`. On About, `{{dataset_citation}}` and `{{downloads}}` (the
+links to the files) are filled in too, so the project citation and file names are written once. The
+check also stops a `url` that doesn't start with `https://`, and a `license_url` with no `license`.
+Leave `license` empty to hide the license line in the footer and the "Free to reuse" line under each
+citation.
 
 Each build also writes `dist/downloads/`: the same data as one JSON file and three CSV files
 (guides, places, and entries), without site-only fields like colors and photos. In the CSV files, a
-list becomes one cell with items split by semicolons, and true/false becomes yes/no.
+list becomes one cell with items split by semicolons, and true/false becomes yes/no. Quotes lose the
+line wrapping of the entry files, so each paragraph is one line; blank lines between paragraphs, and
+line breaks made with two trailing spaces, are kept.
 
 ## Finding more guides
 

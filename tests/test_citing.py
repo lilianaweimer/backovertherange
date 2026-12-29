@@ -15,6 +15,7 @@ import build  # noqa: E402
 
 CITING = {key: f"<{key}>" for key in build.SITE_WORDS["citing"]}
 CITING["dataset_citation"] = "Back Over the Range. Dataset, version {version}. {address}"
+CITING["no_license"] = "a license still to be chosen"
 
 
 def site(**changes):
@@ -49,7 +50,9 @@ class SettingsTest(unittest.TestCase):
     """site.yml mistakes are reported instead of building a broken citation."""
 
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
         (self.folder / "data").mkdir()
         self.saved = build.ROOT, build.DATA
         build.ROOT, build.DATA = self.folder, self.folder / "data"
@@ -73,9 +76,11 @@ class SettingsTest(unittest.TestCase):
         self.assertTrue(any("citing should be a list" in problem for problem in build.problems))
 
     def test_address_without_https_is_reported_and_dropped(self):
-        settings = self.load("url: backovertherange.com\n")
-        self.assertTrue(any("starting with https://" in problem for problem in build.problems))
-        self.assertEqual(settings["url"], "")
+        for address in ("backovertherange.com", "http://backovertherange.com"):
+            build.problems.clear()
+            settings = self.load(f"url: {address}\n")
+            self.assertTrue(any("starting with https://" in problem for problem in build.problems), address)
+            self.assertEqual(settings["url"], "")
 
     def test_address_gets_one_trailing_slash(self):
         self.assertEqual(self.load("url: https://example.org\n")["url"], "https://example.org/")
@@ -110,7 +115,9 @@ class DownloadsTest(unittest.TestCase):
     """The downloads stay valid when the data is thin or unusual."""
 
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp()) / "downloads"
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name) / "downloads"
 
     def write(self, places, **settings):
         build.write_downloads(site(**settings), {"wood-1889": guide()}, places, "2026-12-29", self.folder)
@@ -154,6 +161,56 @@ class DownloadsTest(unittest.TestCase):
         self.write({"denver-co": place("denver-co")})
         data = self.write({})
         self.assertEqual(data["places"], [])
+
+
+class AboutPageTest(unittest.TestCase):
+    """The About page's placeholders still read sensibly when settings are empty."""
+
+    def fill(self, text, **settings):
+        return build.fill_citing_placeholders(text, site(**settings), "2026-12-29")
+
+    def test_license_with_and_without_a_link(self):
+        self.assertEqual(self.fill("{{license}}"), "CC BY 4.0")
+        linked = self.fill("{{license}}", license_url="https://creativecommons.org/licenses/by/4.0/")
+        self.assertEqual(linked, "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)")
+
+    def test_no_license_uses_the_words_from_site_yml(self):
+        self.assertEqual(self.fill("{{license}}", license=""), "a license still to be chosen")
+
+    def test_project_citation_matches_the_download_and_has_no_dangling_space(self):
+        self.assertEqual(self.fill("{{dataset_citation}}", url=""), "Back Over the Range. Dataset, version 2026-12-29.")
+
+    def test_download_links_use_the_real_file_names(self):
+        links = self.fill("{{downloads}}")
+        for name in ("", "-guides", "-places", "-entries"):
+            self.assertIn(f"downloads/{build.DOWNLOAD_NAME}{name}.", links)
+
+
+class UnwrapTest(unittest.TestCase):
+    """Downloaded quotes lose the file's line wrapping but keep paragraphs and real line breaks."""
+
+    def test_wrapped_lines_become_one_line(self):
+        self.assertEqual(build.unwrap_lines("one of those great\nirrigating ditches"),
+                         "one of those great irrigating ditches")
+
+    def test_paragraphs_and_deliberate_line_breaks_stay(self):
+        self.assertEqual(build.unwrap_lines("First.\n\nSecond."), "First.\n\nSecond.")
+        self.assertEqual(build.unwrap_lines("A poem line  \nnext line"), "A poem line\nnext line")
+
+    def test_empty_passage(self):
+        self.assertEqual(build.unwrap_lines(""), "")
+
+
+class BuildOutputTest(unittest.TestCase):
+    """The full build keeps the download-only text out of the site's own data."""
+
+    def test_quote_md_stays_out_of_the_site_data(self):
+        dist = build.DIST
+        if not (dist / "data.json").exists():
+            self.skipTest("run python3 scripts/build.py first")
+        files = [dist / "data.json", *sorted((dist / "places").glob("*.json"))]
+        for path in files:
+            self.assertNotIn('"quote_md"', path.read_text(encoding="utf-8"), path.name)
 
 
 if __name__ == "__main__":

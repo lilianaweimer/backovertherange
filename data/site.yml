@@ -94,13 +94,20 @@ license_url: https://creativecommons.org/licenses/by/4.0/
 # {title}, {date}, {address}, and {license} are filled in by the site.
 citing:
   heading: Cite this page
+  # How a place's name is written in its citation; {name} is the place's name.
+  title: "“{name}.”"
   citation: "{title} Back Over the Range. Accessed {date}. {address}"
   copy_button: Copy citation
+  copied: Copied!
   copy_prompt: "Copy this:"
   reuse: Free to reuse under {license} with credit.
   details_link: Downloads and details
   footer: Data {license}
   footer_link: Cite or download
+  # The About section the citation links open: the part after #/about/ in that section's link.
+  about_section: using-and-citing-this-data
+  # On About when license is empty.
+  no_license: a license still to be chosen
   # In the downloadable data. {version} is the date of the latest change.
   dataset_citation: "Back Over the Range. Dataset, version {version}. {address}"
   dataset_notes:

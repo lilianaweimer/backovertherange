@@ -1250,10 +1250,13 @@ function placePage(id) {
           </p>
           <p class="disclaimer">Locations come from old guidebooks and may be approximate. Some places are on private land, closed, unsafe or no longer there. This site does not know the current state of any place and takes no responsibility for visits. <a href="#/about/visiting-these-places">More</a>.</p>
         </section>
-        ${citeBox(`“${place.name}.”`, "#/place/" + place.id)}
+        ${citeBox(DATA.site.citing.title.replace("{name}", place.name), "#/place/" + place.id)}
       </div>
     </div>`;
 }
+
+// The About section on using and citing the data; build.py checks that it exists.
+const citingSectionLink = () => "#/about/" + encodeURIComponent(DATA.site.citing.about_section);
 
 // A ready-made citation for a page, with the date it was read. Its words are in site.yml, citing:.
 function citeBox(title, hash) {
@@ -1270,7 +1273,7 @@ function citeBox(title, hash) {
     .replace("{address}", address + hash);
   const license = DATA.site.license;
   const reuse = license
-    ? `<p class="meta">${esc(words.reuse.replace("{license}", license))} <a href="#/about/using-and-citing-this-data">${esc(words.details_link)}</a>.</p>`
+    ? `<p class="meta">${esc(words.reuse.replace("{license}", license))} <a href="${citingSectionLink()}">${esc(words.details_link)}</a>.</p>`
     : "";
   return `<section class="panel cite">
       <h2>${esc(words.heading)}</h2>
@@ -1980,7 +1983,7 @@ document.addEventListener("click", (event) => {
     const text = copy.dataset.copy;
     const label = copy.dataset.label || (copy.dataset.label = copy.textContent);
     const done = () => {
-      copy.textContent = "Copied!";
+      copy.textContent = DATA.site.citing.copied;
       setTimeout(() => (copy.textContent = label), 1600);
     };
     if (navigator.clipboard) {
@@ -2061,7 +2064,7 @@ function showFrame(data) {
       SEP +
       esc(site.citing.footer).replace("{license}", license) +
       SEP +
-      `<a href="#/about/using-and-citing-this-data">${esc(site.citing.footer_link)}</a>`;
+      `<a href="${citingSectionLink()}">${esc(site.citing.footer_link)}</a>`;
   }
 
   const code = site.goatcounter;

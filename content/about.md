@@ -1,8 +1,9 @@
 <!--
 This is the About page. Edit freely: it's Markdown.
 Each "## Heading" becomes a section, and gets a link in the page's side menu.
-{{contact_email}}, {{license}} and {{site_url}} are filled in from data/site.yml;
-{{updated}} is the date of the latest change.
+{{contact_email}}, {{license}}, {{site_url}}, and {{dataset_citation}} are filled in from
+data/site.yml; {{downloads}} becomes the links to the download files, and {{updated}} the date of
+the latest change.
 -->
 
 # About
@@ -47,15 +48,12 @@ The data and the site's own writing are shared under {{license}}: you can reuse 
 if you credit Back Over the Range and link to the license. The quotes come from public-domain
 guides. Photos and decorative images are not covered.
 
-Download everything as [JSON](downloads/back-over-the-range.json), or as CSV files of the
-[guides](downloads/back-over-the-range-guides.csv),
-[places](downloads/back-over-the-range-places.csv) and
-[entries](downloads/back-over-the-range-entries.csv). The files are rebuilt every time the site is
-updated, and are dated by that update.
+Download everything as {{downloads}}. The files are rebuilt every time the site is updated, and are
+dated by that update.
 
 To cite the whole project:
 
-> Back Over the Range. Dataset, version {{updated}}. {{site_url}}
+> {{dataset_citation}}
 
 To cite one place, use the "Cite this page" box on that place's page.
 

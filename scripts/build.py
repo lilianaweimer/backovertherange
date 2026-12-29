@@ -421,7 +421,7 @@ def load_entries(guides, places):
             "summary": plain(fields.get("summary")),
             "excerpt_html": excerpt_html,  # empty: the whole passage is short enough to show
             "quote_html": quote_html,
-            "quote_md": body,  # for the downloads only; dropped from data.json
+            "quote_md": unwrap_lines(body),  # for the downloads only; dropped from data.json
             "illustration": illustration,
             "image": check_image(path, fields.get("image")) if fields.get("image") else "",
             "facts": [plain(fact) for fact in facts if plain(fact)],
@@ -542,7 +542,8 @@ def resize_images(folder):
 # themselves live only in site.yml, so they are edited in one place.
 SITE_WORDS = {
     "citing": ["heading", "citation", "copy_button", "copy_prompt", "reuse", "details_link", "footer",
-               "footer_link", "dataset_citation", "dataset_notes"],
+               "footer_link", "dataset_citation", "dataset_notes", "title", "copied", "no_license",
+               "about_section"],
     "gallery": ["place_heading", "collection_heading", "hint", "from_book"],
     "minimap": ["big_map_link", "label"],
     "places": ["lede", "map_link", "filter_heading", "sort_label", "sort_name", "sort_guide",
@@ -588,7 +589,7 @@ def load_site_settings():
         problem(path, f"goatcounter should be just the code, like backovertherange (got '{code}').")
         code = ""
     address = plain(fields.get("url"))
-    if address and not address.startswith(("https://", "http://")):
+    if address and not address.startswith("https://"):
         problem(path, f"url should be the full address, starting with https:// (got '{address}').")
         address = ""
     if plain(fields.get("license_url")) and not plain(fields.get("license")):
@@ -774,8 +775,9 @@ def guide_list_markdown(guides):
 
 def load_pages(site, guides):
     """The About and Learn more pages.
-    {{contact_email}}, {{license}} and {{site_url}} come from data/site.yml; {{guides}} becomes a list
-    of every guide; {{updated}} is the date of the latest change."""
+    {{contact_email}}, {{license}}, {{site_url}}, and {{dataset_citation}} come from data/site.yml;
+    {{guides}} becomes a list of every guide, {{downloads}} the links to the download files, and
+    {{updated}} the date of the latest change."""
     pages = {}
     for name in ("about", "learn-more"):
         path = CONTENT / f"{name}.md"
@@ -785,11 +787,43 @@ def load_pages(site, guides):
         text = path.read_text(encoding="utf-8").strip()
         text = text.replace("{{contact_email}}", site["contact_email"])
         text = text.replace("{{guides}}", guide_list_markdown(guides))
-        license_md = f"[{site['license']}]({site['license_url']})" if site["license_url"] else site["license"]
-        text = text.replace("{{license}}", license_md or "a license still to be chosen")
-        text = text.replace("{{site_url}}", site["url"]).replace("{{updated}}", last_updated())
+        text = fill_citing_placeholders(text, site, last_updated())
         pages[name] = page_html(text)
+    section = site["citing"]["about_section"]
+    if section and "about" in pages and f'id="{section}"' not in pages["about"]:
+        problem(CONTENT / "about.md", f"there's no section for citing: about_section: {section}. Use the link "
+                                      "of the About heading that the citation links should open.")
     return pages
+
+
+def fill_citing_placeholders(text, site, version):
+    """{{license}}, {{site_url}}, {{updated}}, {{dataset_citation}}, and {{downloads}} in a page's text."""
+    words = site["citing"]
+    license_md = f"[{site['license']}]({site['license_url']})" if site["license_url"] else site["license"]
+    text = text.replace("{{license}}", license_md or words["no_license"])
+    text = text.replace("{{dataset_citation}}", dataset_citation(site, version))
+    text = text.replace("{{downloads}}", downloads_markdown())
+    return text.replace("{{site_url}}", site["url"]).replace("{{updated}}", version)
+
+
+def dataset_citation(site, version):
+    return site["citing"]["dataset_citation"].replace("{version}", version).replace("{address}", site["url"]).strip()
+
+
+def downloads_markdown():
+    """Links to the four download files, named from DOWNLOAD_NAME so the two never drift apart."""
+    links = [f"[{name}](downloads/{DOWNLOAD_NAME}-{name}.csv)" for name in ("guides", "places", "entries")]
+    return (f"[JSON](downloads/{DOWNLOAD_NAME}.json), or as CSV files of the {links[0]}, {links[1]}, "
+            f"and {links[2]}")
+
+
+def unwrap_lines(body):
+    """The guide's words with the line wrapping of the source file removed: single line breaks
+    become spaces, and blank lines between paragraphs stay. Two trailing spaces (a deliberate
+    line break) are kept as a line break."""
+    body = re.sub(r" {2,}\n", "\u2028", body)
+    body = re.sub(r"(?<!\n)\n(?!\n)", " ", body)
+    return body.replace("\u2028", "\n")
 
 
 DOWNLOAD_NAME = "back-over-the-range"
@@ -842,7 +876,7 @@ def write_downloads(site, guides, places, version, folder):
         "version": version,
         "license": site["license"],
         "license_url": site["license_url"],
-        "cite_as": words["dataset_citation"].replace("{version}", version).replace("{address}", site["url"]).strip(),
+        "cite_as": dataset_citation(site, version),
         "notes": words["dataset_notes"],
     }
     full = {"about": about, "guides": out_guides, "places": out_places, "entries": out_entries}
