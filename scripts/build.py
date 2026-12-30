@@ -844,7 +844,8 @@ def is_definition_block(lines):
 
 
 def unwrap_lines(body):
-    """Joins the wrapped lines of plain paragraphs. Tables, lists, code, and other blocks keep theirs."""
+    """Joins the wrapped lines of plain paragraphs, keeping hard breaks (two spaces or a backslash).
+    Tables, lists, code, and other blocks keep their lines."""
     blocks = re.split(r"(\n\s*\n)", body)
     in_fence = False
     for index in range(0, len(blocks), 2):

@@ -1648,7 +1648,7 @@ function illustrationsPage() {
 }
 
 const bookOrder = (item) => DATA.guides.findIndex((guide) => guide.id === item.guide);
-const placeSortName = (item) => places[item.place]?.name || "\uffff";
+const placeSortName = (item) => places[item.place]?.name || "\uffff"; // no place sorts last
 const PICTURE_ORDER = {
   page: (first, second) =>
     bookOrder(first) - bookOrder(second) || firstNum(first.page) - firstNum(second.page),
@@ -1949,7 +1949,7 @@ function showFrame(data) {
       : "Pause the scrolling text";
   });
   if (site.marquee && site.marquee.length) {
-    // Two copies, slid left by half, loop without a gap; CSS moves it more smoothly than <marquee>.
+    // Two matching halves, slid left by one half, loop without a gap; smoother than <marquee>.
     const text = "★ " + site.marquee.join(" ★ ") + "\u00a0"; // the next copy supplies the closing ★
     const track = $("marquee-track");
     $("marquee").hidden = false;
