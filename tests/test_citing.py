@@ -1,7 +1,4 @@
-"""Sad path tests for citing and downloading the data (site.yml citing:, dist/downloads/).
-
-Run with:  python3 -m unittest discover tests
-"""
+"""Sad path tests for citing and downloading the data. Run: python3 -m unittest discover tests"""
 import csv
 import io
 import json
@@ -46,8 +43,6 @@ def read_csv(path):
 
 
 class SettingsTest(unittest.TestCase):
-    """site.yml mistakes are reported instead of building a broken citation."""
-
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -96,8 +91,6 @@ class SettingsTest(unittest.TestCase):
 
 
 class CsvTest(unittest.TestCase):
-    """Awkward text survives a round trip through the CSV files."""
-
     def test_commas_quotes_line_breaks_and_accents(self):
         awkward = 'The Grand Cañon, "the finest";\nsecond line'
         rows = list(csv.reader(io.StringIO(build.csv_text(["quote"], [[awkward]]))))
@@ -111,8 +104,6 @@ class CsvTest(unittest.TestCase):
 
 
 class DownloadsTest(unittest.TestCase):
-    """The downloads stay valid when the data is thin or unusual."""
-
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -185,8 +176,6 @@ class DownloadsTest(unittest.TestCase):
 
 
 class AboutPageTest(unittest.TestCase):
-    """The About page's placeholders still read sensibly when settings are empty."""
-
     def fill(self, text, **settings):
         return build.fill_citing_placeholders(text, site(**settings), "2026-12-29")
 
@@ -257,8 +246,6 @@ class AboutPageTest(unittest.TestCase):
 
 
 class UnwrapTest(unittest.TestCase):
-    """Downloaded quotes lose the file's line wrapping but keep paragraphs and real line breaks."""
-
     def test_wrapped_lines_become_one_line(self):
         self.assertEqual(build.unwrap_lines("one of those great\nirrigating ditches"),
                          "one of those great irrigating ditches")
@@ -325,8 +312,6 @@ class UnwrapTest(unittest.TestCase):
 
 
 class BuildOutputTest(unittest.TestCase):
-    """The full build keeps the download-only text out of the site's own data."""
-
     def test_quote_md_stays_out_of_the_site_data(self):
         dist = build.DIST
         if not (dist / "data.json").exists():

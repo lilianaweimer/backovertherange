@@ -1,7 +1,4 @@
-// Back Over the Range
-// Data comes from data.json, which scripts/build.py writes from the files in
-// data/ and content/. Each page of the site is a function below that returns
-// HTML; the address after the # picks which one (#/place/lake-tahoe-ca).
+/* Each page is a function that returns HTML; the address after the # picks which one. */
 
 // ---- Fixed labels and colors ----------------------------------------------
 
@@ -34,7 +31,6 @@ const label = (value) =>
   String(value)
     .replace(/-/g, " ")
     .replace(/^\w/, (char) => char.toUpperCase());
-// "p. 53", "pp. 53–54", "p. xii"; a word like "frontispiece" or "facing p. 40" is shown as written.
 const pageRef = (page) => {
   if (!page) {
     return "";
@@ -45,7 +41,6 @@ const pageRef = (page) => {
   }
   return (/[-–,]/.test(text) ? "pp. " : "p. ") + text.replace("-", "–");
 };
-// One <option> of a menu, chosen when its value is the selected one.
 const optionTag = (value, text, selected) =>
   `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(text)}</option>`;
 const surname = (author) => String(author).trim().split(/\s+/).pop();
@@ -55,7 +50,6 @@ const fmtDate = (iso) => {
   const date = new Date(iso + "T12:00:00");
   return isNaN(date) ? iso : date.toLocaleDateString("en-US");
 };
-// "yes" -> "", 2018 -> "2018", 2018-07 -> "July 2018", 2018-07-10 -> "July 10, 2018".
 const fmtVisited = (visited) => {
   const match = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(visited || ""));
   if (!match) {
@@ -88,8 +82,7 @@ function kindsInUse() {
 function guideColor(guide) {
   return guide.color || FALLBACK_COLORS[DATA.guides.indexOf(guide) % FALLBACK_COLORS.length];
 }
-// Sub-places: a place can name another as its 'parent' (Golden Gate Park in San Francisco).
-let onMap = new Set(); // markers currently on the map
+let onMap = new Set();
 let kidsByParent; // built once: looking through every place for each place gets slow with thousands
 function childrenOf(id) {
   if (!kidsByParent) {
@@ -143,7 +136,6 @@ function illustrationsFor(placeId) {
   }
   return illusByPlace[placeId] || [];
 }
-// A place's entries, one group per guide (oldest guide first, then by page).
 function byGuide(place) {
   const groups = new Map();
   for (const entry of place.entries) {
@@ -154,7 +146,6 @@ function byGuide(place) {
   }
   return [...groups].map(([guideId, entries]) => ({ guide: guides[guideId], entries }));
 }
-// "p. 11", or "pp. 11, 17–22" for several entries in one guide.
 function pagesText(entries) {
   const pages = entries.map((entry) => entry.page).filter(Boolean);
   if (!pages.length) {
@@ -165,25 +156,20 @@ function pagesText(entries) {
   }
   return "pp. " + pages.map((page) => String(page).replace("-", "–")).join(", ");
 }
-// The dot between bits of text on one line ("p. 12 · wood engraving").
 const SEP = " <span class=sep>·</span> ";
-// The parts that aren't empty, joined with dots. Parts are HTML, so escape text first.
+// Parts are HTML, so escape text first.
 function dotted(parts) {
   return parts.filter(Boolean).join(SEP);
 }
-// A link to a place's page, named.
 function placeLink(place) {
   return `<a href="#/place/${esc(place.id)}">${esc(place.name)}</a>`;
 }
-// A link to a guide's page: its short title in italics.
 function guideLink(guide) {
   return `<a href="#/guide/${esc(guide.id)}"><i>${esc(guide.short_title)}</i></a>`;
 }
-// "Stanley Wood, Over the Range to the Golden Gate (1889)", the title linked.
 function guideCitation(guide) {
   return `${esc(guide.author)}, ${guideLink(guide)} (${esc(guide.year)})`;
 }
-// "Wood, 1889 · pp. 11, 17–22 · Ingersoll, 1885 · p. 4" for lists.
 function citeAll(place, sep = SEP) {
   return byGuide(place)
     .map(({ guide, entries }) => {
@@ -219,12 +205,9 @@ function visitedBadge(place) {
 function dot(color) {
   return `<span class="dot" style="background:${esc(color)}"></span>`;
 }
-// The icon for a kind of place: site/images/categories/<category>.svg, drawn in the text color.
 function categoryIcon(category) {
   return `<span class="category-icon" style="--icon: url('images/categories/${esc(category)}.svg')" aria-hidden="true"></span>`;
 }
-// A place's badge, on the map and in lists: its guide's color, the icon for its kind of place, and
-// a dashed ring when the location is approximate.
 function placeBadge(place) {
   const classes = ["place-badge"];
   if (place.precision !== "exact") {
@@ -236,7 +219,6 @@ function placeBadge(place) {
   const kind = esc(label(place.category));
   return `<span class="${classes.join(" ")}" style="background:${esc(placeColor(place))}" role="img" aria-label="${kind}" title="${kind}">${categoryIcon(place.category)}</span>`;
 }
-// The kinds of place in use, A to Z, with "Other" last.
 function categoriesInUse() {
   const categories = [...new Set(DATA.places.map((place) => place.category))];
   return categories.sort((first, second) => {
@@ -246,7 +228,6 @@ function categoriesInUse() {
     return first.localeCompare(second);
   });
 }
-// "signed Karst and Moran", each name linked to the collection that gathers it, if any.
 function credits(word, names = []) {
   if (!names.length) {
     return "";
@@ -262,11 +243,9 @@ function credits(word, names = []) {
       : `${linked.slice(0, -1).join(", ")} and ${linked[linked.length - 1]}`;
   return `${word} ${list}`;
 }
-// The stand-in shown where a picture hasn't been added yet.
 function missingImage() {
   return `<div class="img-missing">Image coming soon</div>`;
 }
-// "p. 12 · wood engraving · signed Karst" for a picture; the large view adds who stamped it.
 function pictureFacts(item, withStamps = false) {
   return dotted([
     esc(pageRef(item.page)),
@@ -275,17 +254,14 @@ function pictureFacts(item, withStamps = false) {
     withStamps ? credits("stamped", item.stamped) : "",
   ]);
 }
-// A picture with its caption. The inline picture is the small copy the build makes (item.thumb);
-// clicking it opens the full-size one in the large view. showBook is false when the gallery
-// already names the one book all its pictures come from.
+// showBook is false when the gallery already names the one book.
 function figure(item, showBook = true) {
   const guide = guides[item.guide];
-  // The book on one line, then page, material and signatures, so a dot never starts a line.
+  // The book on its own line, so a dot never starts a line.
   const bits = [
     guide && showBook ? `<i>${esc(guide.short_title)}</i>` : "",
     pictureFacts(item),
   ].filter(Boolean);
-  // Name the place it shows, unless this is that place's own page.
   const where =
     item.place && places[item.place] && item.place !== currentPlace
       ? `<br>${placeLink(places[item.place])}`
@@ -296,10 +272,6 @@ function figure(item, showBook = true) {
   </figure>`;
 }
 
-// A grid of pictures, each opening the large view; used on place pages and collection pages.
-// When every picture comes from one book, the book is named once above the grid instead of
-// under each picture.
-// Its words come from gallery: in data/site.yml.
 function gallery(items) {
   const words = DATA.site.gallery;
   const bookIds = new Set(items.map((item) => item.guide));
@@ -312,13 +284,9 @@ function gallery(items) {
 }
 
 // ---- Large view of an illustration --------------------------------------------------
-// Click a picture on a page to see it large. Each one gets its own link (…?view=<file name>),
-// and the arrows step through the pictures on that page.
 
-let zoomList = []; // the pictures on the page now showing, in order
-let currentPlace = ""; // the place whose page is showing, if any
-// The picture as a button that opens the large view. 'item' needs src and title; guide, page,
-// material, signatures, stamps and place are shown when there.
+let zoomList = [];
+let currentPlace = "";
 function zoomable(item) {
   let index = zoomList.findIndex((shown) => shown.src === item.src);
   if (index < 0) {
@@ -340,7 +308,6 @@ let zoomAt = -1,
   zoomBackTo = null;
 const zoomDialog = () => $("lightbox");
 
-// The address of this page with ?view= set to 'key' (or removed when key is empty).
 function hashWith(key) {
   const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
   const params = new URLSearchParams(query);
@@ -382,7 +349,6 @@ function fillZoom(index) {
   }
 }
 
-// Open the large view at the picture named 'key', or close it when there's none.
 function showZoom(key) {
   const dialog = zoomDialog();
   const index = key ? zoomList.findIndex((shown) => shown.key === key) : -1;
@@ -445,12 +411,10 @@ function setUpZoom() {
   $("lb-close").addEventListener("click", closeZoom);
   $("lb-prev").addEventListener("click", () => stepZoom(-1));
   $("lb-next").addEventListener("click", () => stepZoom(1));
-  // Esc
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     closeZoom();
   });
-  // A click on the dimmed area around the picture closes it.
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog || event.target.classList.contains("lb-stage")) {
       closeZoom();
@@ -485,7 +449,6 @@ function setUpZoom() {
     }
     event.preventDefault();
   });
-  // Swipe left or right on a phone.
   let touch = null;
   dialog.addEventListener(
     "touchstart",
@@ -518,8 +481,7 @@ function setUpZoom() {
 
 const underConstruction = (what = "") =>
   `<p class="uc-line"><img src="images/under-construction.gif" alt="Under construction" width="600" height="32">${what ? "<br>" + esc(what) : ""}</p>`;
-// A place gets a NEW! badge when one of its passages was added in the last 30 days.
-// A new place file on its own, or a name-only mention, doesn't count.
+// A name-only mention or a new place file on its own doesn't count as new.
 const NEW_DAYS = 30;
 const hasPassage = (entry) => entry.has_text || !!entry.illustration || entry.facts.length > 0;
 const isNew = (place) =>
@@ -530,10 +492,8 @@ const isNew = (place) =>
       (Date.now() - new Date(entry.added + "T12:00:00")) / 864e5 <= NEW_DAYS,
   );
 
-// A guide with no entries yet is shown as coming soon.
 const guideStarted = (guideId) =>
   DATA.places.some((place) => place.entries.some((entry) => entry.guide === guideId));
-// How far a guide has been entered: "pp. 9–29", "Complete" or "Not started yet".
 function coverage(guide) {
   if (guide.complete) {
     return "Complete";
@@ -575,7 +535,6 @@ let map = null,
   markers = {},
   mapFitted = false;
 
-// A place's map marker: its badge, the same on the big map and the small one on its page.
 function markerIcon(place, extraClass = "") {
   return L.divIcon({
     className: ["place-marker", extraClass].filter(Boolean).join(" "),
@@ -586,7 +545,6 @@ function markerIcon(place, extraClass = "") {
   });
 }
 
-// The OpenStreetMap background, shared by the big map and the small one.
 function tileLayer() {
   return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 18,
@@ -674,18 +632,15 @@ function fillSelect(id, pairs) {
   }
 }
 
-// The filters shared by the map and the Places list, by the ids in index.html.
 const FILTER_MENUS = ["f-kind", "f-guide", "f-status", "f-tag", "f-era"];
 const FILTER_CHECKS = ["f-illus", "f-visited", "f-empty"];
-// The ones folded away under "More filters".
 const FOLDED_FILTERS = ["f-tag", "f-era", ...FILTER_CHECKS];
 
-// How many of these filters are in use: a menu with a choice, or a ticked box.
 function filtersInUse(ids) {
   return ids.filter((id) => (FILTER_CHECKS.includes(id) ? $(id).checked : $(id).value)).length;
 }
 
-// Kinds of place picked with the buttons; none picked shows every kind.
+// None picked shows every kind.
 const chosenCategories = new Set();
 function setUpCategoryButtons() {
   const holder = $("f-category");
@@ -740,7 +695,6 @@ function setUpFilters() {
       }
     }
   }
-  // Search hints: three real places with a passage, picked at random each visit.
   const towns = DATA.places.filter(
     (place) => place.category === "town" && place.entries.some(hasPassage),
   );
@@ -751,7 +705,6 @@ function setUpFilters() {
   if (hints.length) {
     $("search").placeholder = hints.join(", ") + "…";
   }
-  // "Thriving (12)": each status with how many places have it.
   fillSelect(
     "f-status",
     Object.entries(STATUS_LABELS).map(([status, text]) => [
@@ -776,7 +729,6 @@ function setUpFilters() {
     clearTimeout(typing);
     typing = setTimeout(applyFilters, 150);
   });
-  // The sort menu's words come from data/site.yml.
   const words = DATA.site.places;
   $("sort-label").textContent = words.sort_label;
   $("sort-note").textContent = words.sort_note;
@@ -799,7 +751,7 @@ function setUpFilters() {
   });
 }
 
-// Clear every filter. The sort stays as it is.
+// The sort stays as it is.
 function clearFilters() {
   $("search").value = "";
   for (const id of FILTER_MENUS) {
@@ -884,7 +836,6 @@ function applyFilters() {
   // Say how many of the folded-away filters are in use, so a hidden filter is never a surprise.
   $("more-count").textContent = onCount(filtersInUse(FOLDED_FILTERS));
   const bookCount = new Set(shown.flatMap(placeGuides)).size;
-  // "42 places with passages · 16 mentioned by name · 1 book"
   const withPassage = shown.filter((place) => place.entries.some(hasPassage)).length;
   const named = shown.filter(
     (place) => place.entries.length && !place.entries.some(hasPassage),
@@ -912,7 +863,6 @@ function applyFilters() {
 }
 
 const NO_MATCH = "No places match. Try clearing a filter.";
-// "(2 on)" beside a folded set of filters, so a hidden filter is never a surprise.
 function onCount(count) {
   return count ? `(${count} on)` : "";
 }
@@ -936,7 +886,6 @@ function firstPageIn(place, book) {
   return pages.length ? Math.min(...pages) : Number.MAX_SAFE_INTEGER;
 }
 const STATUS_ORDER = Object.keys(STATUS_LABELS);
-// Puts the places in the order picked under "Sort by", A to Z within each group.
 function sortPlaces(shown) {
   const sort = $("sort").value;
   const sorted = [...shown].sort(byName);
@@ -956,8 +905,7 @@ function sortPlaces(shown) {
 
 // ---- Moving the shared filters ----------------------------------------------------
 
-// The map and the Places list share one set of filters, so a choice made on one page holds on
-// the other. These put the panel on the Places page, or back beside the map.
+// The map and the Places list share one filter panel, so a choice holds on both.
 function moveFiltersTo(panelHolder, countHolder) {
   panelHolder.append($("filter-panel"));
   countHolder.append($("count-row"));
@@ -1035,7 +983,6 @@ function showMap(params) {
 
 // ---- Pages ---------------------------------------------------------------------
 
-// "Read more": related books and articles, from read_more in the data. Nothing shows when the list is empty.
 function readMore(items) {
   if (!items || !items.length) {
     return "";
@@ -1047,7 +994,6 @@ function crumbs(...parts) {
   return `<nav class="crumbs" aria-label="Breadcrumb">${parts.map(([text, href]) => (href ? `<a href="${esc(href)}">${esc(text)}</a>` : `<span>${esc(text)}</span>`)).join(" › ")}</nav>`;
 }
 
-// Adds a place's passages and today's notes (from places/<id>.json) to the map data.
 function loadPlaceDetails(id) {
   return fetch(`places/${encodeURIComponent(id)}.json?v=${DATA.version || ""}`)
     .then((response) => {
@@ -1074,8 +1020,6 @@ const MINIMAP_ZOOM = 8;
 const MINIMAP_NEARBY = 40; // most nearby places to show around it
 let minimap = null;
 
-// Draws the small map in a place page's "today" box: the place in the middle, with nearby
-// places as small dots around it. Clicking a dot opens that place's page.
 function setUpMinimap(place) {
   if (minimap) {
     minimap.remove();
@@ -1121,12 +1065,11 @@ function placePage(id) {
     ...place.entries.map((entry) => entry.name_in_guide),
   ]);
   others.delete(place.name);
-  const illus = illustrationsFor(id).filter((item) => item.src); // only ones with a picture
+  const illus = illustrationsFor(id).filter((item) => item.src);
   const first = place.entries[0];
   const groups = byGuide(place);
   const kids = childrenOf(id);
 
-  // One passage: its label (when a guide has several), fact box, picture, quote and source.
   const entryBlock = (entry, several) => {
     const guide = guides[entry.guide];
     const pages = pageRef(entry.page);
@@ -1156,7 +1099,6 @@ function placePage(id) {
     </div>`;
   };
 
-  // One section per guide; the first is open.
   const guideSection = ({ guide, entries }, i) => {
     const several = entries.length > 1;
     const meta = dotted(
@@ -1174,7 +1116,6 @@ function placePage(id) {
     </details>`;
   };
 
-  // Next and previous place in the same guide, by page.
   let pager = "";
   if (first) {
     const guide = guides[first.guide];
@@ -1255,10 +1196,9 @@ function placePage(id) {
     </div>`;
 }
 
-// The About section on using and citing the data; build.py checks that it exists.
+// build.py checks that this About section exists.
 const citingSectionLink = () => "#/about/" + encodeURIComponent(DATA.site.citing.about_section);
 
-// A ready-made citation for a page, with the date it was read. Its words are in site.yml, citing:.
 function citeBox(title, hash) {
   const words = DATA.site.citing;
   const address = DATA.site.url || location.origin + location.pathname;
@@ -1296,12 +1236,10 @@ function addLaterRows() {
   }
 }
 
-// One row of the Places table. depth indents a sub-place under its town; a faded row is a town
-// that doesn't match the filters itself but holds a place that does.
+// A faded row is a town that doesn't match the filters but holds a sub-place that does.
 function placeRow(place, depth = 0, faded = false) {
   const indent = depth ? ` class="sub" style="padding-left:${0.6 + 1.2 * depth}em"` : "";
   const subMark = depth ? '<span class="sub-mark" aria-hidden="true">↳ </span>' : "";
-  // Out of A-to-Z order, a sub-place says which town it is in.
   const parentLine =
     !depth && inParent(place) ? `<span class="meta in-parent">${esc(inParent(place))}</span>` : "";
   return `<tr${faded ? ' class="faded-row"' : ""}>
@@ -1355,7 +1293,6 @@ function showPlacesRows(shown) {
   );
 }
 
-// Moves the shared filters onto the Places page. The box starts folded on a phone.
 function showPlacesFilters() {
   moveFiltersTo($("filter-slot"), $("count-slot"));
   $("filter-box").open = window.innerWidth > 760;
@@ -1383,11 +1320,8 @@ function placesPage() {
 
 // ---- Filter and sort menus for shorter lists ---------------------------------------
 
-// A row of menus for a list. The choices live in the page's address (…?sort=year), so a filtered
-// list can be linked to and the back button undoes a choice. Each menu is { name, label, choices },
-// where choices are [value, text] pairs and the first is the default. A menu left with nothing to
-// pick is left out: "All books" plus one book narrows nothing. A menu can say otherwise with
-// useful: true, as the Signed menu does when only some pictures carry its one name.
+/* Choices live in the address (…?sort=year), so a list can be linked and Back undoes a choice.
+   A menu with nothing to narrow is left out, unless it sets useful: true. */
 function listControls(menus, params, countWords, shown, total) {
   const useful = menus.filter(
     (menu) => menu.useful ?? menu.choices.filter(([value]) => value).length > 1,
@@ -1404,15 +1338,12 @@ function listControls(menus, params, countWords, shown, total) {
   return `<form class="list-controls" data-address-form>${fields.join("")}</form>
     <p class="count list-count">${esc(countWords.replace("{shown}", shown).replace("{total}", total))}</p>`;
 }
-// The choice made in a menu, or its default when the address has none (or an unknown one).
 function chosen(params, menu) {
   const value = params.get(menu.name) || "";
   return menu.choices.some(([choice]) => choice === value) ? value : menu.choices[0][0];
 }
 
-// The words for these menus come from list_menus in data/site.yml.
 const menuWords = () => DATA.site.list_menus;
-// A "Sort by" menu offering these sorts, each named by sort_<name> in list_menus.
 function sortMenu(sorts) {
   const words = menuWords();
   return {
@@ -1568,8 +1499,7 @@ function comparePage(params) {
       : "today";
   const region = params.get("region") || "",
     tag = params.get("tag") || "";
-  // Only states and provinces with a place of their own in a guide. (A big feature such as the
-  // Rocky Mountains spans many, but shouldn't add Alberta to the list on its own.)
+  // Only states and provinces with a place of their own, so the Rockies don't add Alberta.
   const regions = [
     ...new Set(
       DATA.places
@@ -1668,14 +1598,12 @@ function comparePage(params) {
     }`;
 }
 
-// A collection is a book's plates, one artist's work, or an archive's holding.
 const COLLECTION_KINDS = [
   ["book", "From the books"],
   ["artist", "By artist"],
   ["archive", "From archives and libraries"],
 ];
 
-// One line on where a collection's pictures come from; a book's links to its guide page.
 function collectionSource(collection) {
   if (!collection.source) {
     return "";
@@ -1720,7 +1648,6 @@ function illustrationsPage() {
 }
 
 const bookOrder = (item) => DATA.guides.findIndex((guide) => guide.id === item.guide);
-// Where a picture's place sorts: by name, with pictures of no place last.
 const placeSortName = (item) => places[item.place]?.name || "\uffff";
 const PICTURE_ORDER = {
   page: (first, second) =>
@@ -1729,11 +1656,9 @@ const PICTURE_ORDER = {
   place: (first, second) => placeSortName(first).localeCompare(placeSortName(second)),
 };
 
-// A collection's pictures, with menus to narrow them by book, signature, and place, and to sort.
 function collectionGallery(collection, params) {
   const items = collection.items;
   const bookIds = new Set(items.map((item) => item.guide));
-  // Each signature is { name, collection }; the menu goes by name.
   const signerNames = (item) => item.signed.map((credit) => credit.name);
   const signers = [...new Set(items.flatMap(signerNames))].sort();
   const words = menuWords();
@@ -1836,8 +1761,7 @@ function route() {
   const params = new URLSearchParams(query);
   const [section, id, sub] = path.split("/").map(decodeURIComponent);
 
-  // Opening, stepping through or closing the large view of a picture only changes ?view=,
-  // so the page under it stays as it is.
+  // Opening, stepping through, or closing the large view leaves the page under it alone.
   const view = params.get("view");
   params.delete("view");
   const base = path + (params.toString() ? "?" + params : "");
@@ -1952,7 +1876,6 @@ function route() {
   showZoom(view);
 }
 
-// Page interactions that need JavaScript.
 document.addEventListener("click", (event) => {
   if (event.target.closest(".skip")) {
     // Jump to the content without changing the address (the router owns the #).
@@ -2026,9 +1949,7 @@ function showFrame(data) {
       : "Pause the scrolling text";
   });
   if (site.marquee && site.marquee.length) {
-    // The text is repeated to fill the screen twice over, then slid left by
-    // exactly half, so it loops without a gap. CSS does the moving, which is
-    // smoother than the old <marquee> tag.
+    // Two copies, slid left by half, loop without a gap; CSS moves it more smoothly than <marquee>.
     const text = "★ " + site.marquee.join(" ★ ") + "\u00a0"; // the next copy supplies the closing ★
     const track = $("marquee-track");
     $("marquee").hidden = false;
@@ -2072,13 +1993,11 @@ function showFrame(data) {
     return;
   }
   const base = `https://${code}.goatcounter.com`;
-  // Count this visit.
   const script = document.createElement("script");
   script.async = true;
   script.src = "https://gc.zgo.at/count.js";
   script.dataset.goatcounter = base + "/count";
   document.body.appendChild(script);
-  // Show the running total for the whole site.
   fetch(base + "/counter/TOTAL.json")
     .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
     .then((visits) => {

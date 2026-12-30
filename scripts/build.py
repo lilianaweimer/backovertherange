@@ -774,11 +774,7 @@ def guide_list_markdown(guides):
 
 
 def load_pages(site, guides):
-    """The About and Learn more pages.
-    {{contact_email}}, {{license}}, {{site_url}}, and {{dataset_citation}} come from data/site.yml;
-    {{guides}} becomes a list of every guide, {{download_json}}, {{download_guides}},
-    {{download_places}}, and {{download_entries}} the addresses of the download files, and
-    {{updated}} the date of the latest change."""
+    """The About and Learn more pages, with their {{placeholders}} filled in."""
     pages = {}
     for name in ("about", "learn-more"):
         path = CONTENT / f"{name}.md"
@@ -804,13 +800,11 @@ def load_pages(site, guides):
 
 
 def without_comments(text):
-    """A page's text without its <!-- ... --> notes to editors, which readers never see."""
+    """A page's text without its <!-- --> notes to editors."""
     return re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
 
 
 def fill_citing_placeholders(text, site, version):
-    """{{license}}, {{site_url}}, {{updated}}, {{dataset_citation}}, and the {{download_...}}
-    addresses in a page's text."""
     license_md = f"[{site['license']}]({site['license_url']})" if site["license_url"] else site["license"]
     text = text.replace("{{license}}", license_md)
     text = text.replace("{{dataset_citation}}", dataset_citation(site, version))
@@ -824,8 +818,7 @@ def dataset_citation(site, version):
 
 
 def download_addresses():
-    """The address of each download file, by placeholder name. The words around the links live in
-    content/about.md; only the file names, which write_downloads also uses, are made here."""
+    """File addresses by placeholder name. The words around the links live in about.md."""
     addresses = {"download_json": f"downloads/{DOWNLOAD_NAME}.json"}
     for name in CSV_NAMES:
         addresses[f"download_{name}"] = f"downloads/{DOWNLOAD_NAME}-{name}.csv"
@@ -844,18 +837,14 @@ DEFINITION = re.compile(r"^ {0,3}\[[^\]]+\]:(\s|$)")
 
 
 def is_definition_block(lines):
-    """True for a block made only of definitions, where Prettier may wrap a long one onto
-    indented lines below it."""
+    """Prettier may wrap a long definition onto indented lines below it."""
     if not DEFINITION.match(lines[0]):
         return False
     return all(DEFINITION.match(line) or line[:1].isspace() for line in lines[1:])
 
 
 def unwrap_lines(body):
-    """The guide's words with the line wrapping of the source file removed: in a plain paragraph,
-    single line breaks become spaces. Blank lines between paragraphs stay, and so do deliberate
-    line breaks (two trailing spaces or a backslash). Blocks whose line breaks carry meaning
-    (tables, lists, quotes, headings, code, link definitions, and HTML) are left as written."""
+    """Joins the wrapped lines of plain paragraphs. Tables, lists, code, and other blocks keep theirs."""
     blocks = re.split(r"(\n\s*\n)", body)
     in_fence = False
     for index in range(0, len(blocks), 2):
@@ -876,8 +865,7 @@ CSV_NAMES = ("guides", "places", "entries")
 
 
 def csv_text(header, rows):
-    """A CSV file's text: the header line, then one line per row. Commas, quotes, and line
-    breaks inside a cell are quoted the standard way."""
+    """Commas, quotes, and line breaks inside a cell are quoted the standard way."""
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(header)
@@ -903,8 +891,7 @@ def csv_cell(value):
 
 
 def write_downloads(site, guides, places, version, folder):
-    """The data in plain formats for others to reuse and cite: one JSON file and three CSV files,
-    with no site-only fields (colors, HTML, photos). Their words are in site.yml, citing:."""
+    """One JSON and three CSV files, without site-only fields such as colors, HTML, and photos."""
     folder.mkdir(parents=True, exist_ok=True)
     words = site["citing"]
     out_guides = [{field: guide[field] for field in GUIDE_FIELDS} for guide in guides.values()]
