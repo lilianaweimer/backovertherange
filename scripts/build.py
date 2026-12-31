@@ -812,7 +812,7 @@ def without_comments(text):
 
 
 def placeholders_in(text):
-    """Each "{{name}}" left in the text, typed as it is."""
+    """Each "{{name}}" left in the text, typed as it is. In "{{{name}}}" it finds "{{name}}"."""
     found = []
     for piece in text.split("{{")[1:]:
         name, closed, _ = piece.lstrip("{").partition("}}")
@@ -881,11 +881,15 @@ def is_html_block(line):
     if not lowered.startswith("<"):
         return False
     tag = lowered[1:].removeprefix("/")
-    for name in HTML_BLOCK_TAGS:
-        next_character = tag[len(name):len(name) + 1]
-        if tag.startswith(name) and not (next_character.isalnum() or next_character == "_"):
-            return True
-    return False
+    return any(starts_with_word(tag, name) for name in HTML_BLOCK_TAGS)
+
+
+def starts_with_word(text, word):
+    """True when text starts with word as a whole word: "p class" and "p>" do, "pre" doesn't."""
+    after = text.removeprefix(word)
+    if after == text:
+        return False
+    return after == "" or not (after[0].isalnum() or after[0] == "_")
 
 
 def is_structured_line(line):
@@ -900,10 +904,12 @@ def is_definition(line):
     if indent_of(line) > 3:
         return False
     stripped = line.lstrip(" ")
-    close = stripped.find("]")
-    if not stripped.startswith("[") or close < 2 or stripped[close + 1:close + 2] != ":":
+    if not stripped.startswith("["):
         return False
-    after_colon = stripped[close + 2:]
+    label, closed, rest = stripped[1:].partition("]")
+    if not label or not closed or not rest.startswith(":"):
+        return False
+    after_colon = rest[1:]
     return after_colon == "" or after_colon[0].isspace()
 
 
@@ -922,13 +928,13 @@ def join_paragraph(lines):
     """Joins a paragraph's lines with spaces, but keeps a hard break (two spaces or a backslash)."""
     joined = lines[0]
     for previous, line in zip(lines, lines[1:]):
-        keeps_break = previous.endswith("  ") or previous.endswith("\\")
+        keeps_break = previous.endswith(("  ", "\\"))
         joined += ("\n" if keeps_break else " ") + line
     return joined
 
 
 def split_into_blocks(body):
-    """The body's blocks of lines, with the blank lines between them kept as they are."""
+    """The body's blocks of lines. Each blank line between them is a block of its own."""
     blocks, current = [], []
     for line in body.split("\n"):
         if line.strip():
@@ -937,10 +943,14 @@ def split_into_blocks(body):
         if current:
             blocks.append(current)
             current = []
-        blocks.append(line)
+        blocks.append([line])
     if current:
         blocks.append(current)
     return blocks
+
+
+def is_blank(block):
+    return not block[0].strip()
 
 
 def unwrap_lines(body):
@@ -948,8 +958,8 @@ def unwrap_lines(body):
     in_fence = False
     out = []
     for block in split_into_blocks(body):
-        if isinstance(block, str):
-            out.append(block)
+        if is_blank(block):
+            out.append(block[0])
             continue
         if in_fence or is_structured_block(block):
             out.append("\n".join(block))

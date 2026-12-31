@@ -324,7 +324,7 @@ class LineKindTest(unittest.TestCase):
     def test_lists_quotes_and_tables(self):
         self.check(build.is_list_quote_or_table, ["- item", "  * item", "+ item", "2. item", "10) item", "> said",
                                                   "| a | b |"],
-                   ["-item", "1880.The", "1.5 miles", "3.x", "Plain text"])
+                   ["-item", "1880.The", ") no number", ". no number", "1.5 miles", "3.x", "Plain text"])
 
     def test_headings(self):
         self.check(build.is_heading, ["# Title", "###### Six", "##"], ["#12 pulled", "####### Seven", "Title #"])
@@ -342,7 +342,7 @@ class LineKindTest(unittest.TestCase):
 
     def test_placeholders(self):
         self.assertEqual(build.placeholders_in("{{a}} and {{ b-c }} and {{{d}}}"), ["{{a}}", "{{ b-c }}", "{{d}}"])
-        self.assertEqual(build.placeholders_in("{{x{y}} {single} {{open"), [])
+        self.assertEqual(build.placeholders_in("{{x{y}} {{a}b}} {single} {{open"), [])
 
     def test_comments_removed_and_an_unclosed_one_kept(self):
         self.assertEqual(build.without_comments("a<!-- one -->b<!--\ntwo\n-->c"), "abc")
