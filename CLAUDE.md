@@ -34,6 +34,12 @@ the rules that are only for this project.
   that, explain a change in a comment on the PR, and how something works in the Developer docs in
   Notion, starting from
   [How the site works](https://app.notion.com/p/445990de904f81cca480c3d9927ff2a9).
+- **Easy-to-read regexes.** Use plain code first, like `startsWith`, `includes`, or `split`. If a
+  regex is still the simplest way, keep it short, name it for what it matches, and add a one-line
+  comment with an example match, like `// matches "2026-12-31"`. Split a long one into smaller named
+  steps, and test what it matches and what it doesn't.
+- **Say why a check is turned off.** A comment that turns off a lint check gives the reason on the
+  same line. Fix the code first where you can.
 - **No leftover debugging lines.** Scripts that print their results can keep them.
 - **Fix old code as you touch it.** If a PR changes a file, it also brings that file up to these
   rules. No separate big cleanups.
