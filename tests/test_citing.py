@@ -311,6 +311,44 @@ class UnwrapTest(unittest.TestCase):
         self.assertEqual(build.unwrap_lines(""), "")
 
 
+class LineKindTest(unittest.TestCase):
+    def check(self, test, matches, non_matches):
+        for line in matches:
+            self.assertTrue(test(line), line)
+        for line in non_matches:
+            self.assertFalse(test(line), line)
+
+    def test_fences(self):
+        self.check(build.is_fence, ["```", "~~~", "   ```python"], ["    ```", "``", "text ```"])
+
+    def test_lists_quotes_and_tables(self):
+        self.check(build.is_list_quote_or_table, ["- item", "  * item", "+ item", "2. item", "10) item", "> said",
+                                                  "| a | b |"],
+                   ["-item", "1880.The", "1.5 miles", "3.x", "Plain text"])
+
+    def test_headings(self):
+        self.check(build.is_heading, ["# Title", "###### Six", "##"], ["#12 pulled", "####### Seven", "Title #"])
+
+    def test_html_blocks(self):
+        self.check(build.is_html_block, ["<table>", "</PRE>", "<p class=x>", "<pre>", "<!-- note"],
+                   ["<sup>1</sup>", "<pueblo>", "<divx>", "<p_x>", "text <table>"])
+
+    def test_structured_lines_include_indented_code(self):
+        self.check(build.is_structured_line, ["    code", "\tcode", "- item"], ["   three spaces", "Plain"])
+
+    def test_definitions(self):
+        self.check(build.is_definition, ["[w]: https://example.org", "[^1]: note", "[i]:", "   [w]: x"],
+                   ["[sic]:no space", "[]: empty", "[w] : x", "    [w]: x", "text [w]: x"])
+
+    def test_placeholders(self):
+        self.assertEqual(build.placeholders_in("{{a}} and {{ b-c }} and {{{d}}}"), ["{{a}}", "{{ b-c }}", "{{d}}"])
+        self.assertEqual(build.placeholders_in("{{x{y}} {single} {{open"), [])
+
+    def test_comments_removed_and_an_unclosed_one_kept(self):
+        self.assertEqual(build.without_comments("a<!-- one -->b<!--\ntwo\n-->c"), "abc")
+        self.assertEqual(build.without_comments("a<!-- open"), "a<!-- open")
+
+
 class BuildOutputTest(unittest.TestCase):
     def test_quote_md_stays_out_of_the_site_data(self):
         dist = build.DIST

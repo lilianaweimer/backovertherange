@@ -788,7 +788,7 @@ def load_pages(site, guides):
             problem(path, "this page uses {{license}}, but license is empty in data/site.yml. Name the "
                           "license there, or take out the paragraph that offers the data for reuse.")
         text = fill_citing_placeholders(text, site, last_updated())
-        for unknown in re.findall(r"\{\{[^{}]*\}\}", without_comments(text)):
+        for unknown in placeholders_in(without_comments(text)):
             problem(path, f"{unknown} isn't a placeholder the site knows, so it would show as typed. "
                           "Check its spelling against the list at the top of the file.")
         pages[name] = page_html(text)
@@ -801,7 +801,24 @@ def load_pages(site, guides):
 
 def without_comments(text):
     """A page's text without its <!-- --> notes to editors."""
-    return re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    kept = []
+    while "<!--" in text:
+        before, _, rest = text.partition("<!--")
+        if "-->" not in rest:
+            break
+        kept.append(before)
+        text = rest.partition("-->")[2]
+    return "".join(kept) + text
+
+
+def placeholders_in(text):
+    """Each "{{name}}" left in the text, typed as it is."""
+    found = []
+    for piece in text.split("{{")[1:]:
+        name, closed, _ = piece.lstrip("{").partition("}}")
+        if closed and "{" not in name and "}" not in name:
+            found.append("{{" + name + "}}")
+    return found
 
 
 def fill_citing_placeholders(text, site, version):
@@ -825,40 +842,122 @@ def download_addresses():
     return addresses
 
 
-FENCE = re.compile(r"^ {0,3}(```|~~~)")
-STRUCTURED_LINE = re.compile(
-    r"^\s*([-*+] |\d+[.)] |>|\|)"  # lists, quotes, and tables, nested ones too
-    r"|^ {0,3}(```|~~~)|^ {4}|^\t"  # code
-    r"|^#{1,6}(\s|$)"  # headings
-    r"|^(?i:<(!--|/?(table|div|p|ul|ol|pre|blockquote|figure|details|script|style|textarea)\b))"  # HTML
-)
-# Link and footnote definitions. "[sic]: ..." inside a paragraph isn't one.
-DEFINITION = re.compile(r"^ {0,3}\[[^\]]+\]:(\s|$)")
+LIST_QUOTE_OR_TABLE_STARTS = ("- ", "* ", "+ ", ">", "|")
+CODE_FENCES = ("```", "~~~")
+HTML_BLOCK_TAGS = ("table", "div", "p", "ul", "ol", "pre", "blockquote", "figure", "details", "script",
+                   "style", "textarea")
+
+
+def indent_of(line):
+    return len(line) - len(line.lstrip(" "))
+
+
+def is_fence(line):
+    """True for "```" or "~~~", indented up to three spaces."""
+    return indent_of(line) <= 3 and line.lstrip(" ").startswith(CODE_FENCES)
+
+
+def is_list_quote_or_table(line):
+    """True for "- item", "2. item", "3) item", "> quote", or "| cell |", nested ones too."""
+    stripped = line.lstrip()
+    if stripped.startswith(LIST_QUOTE_OR_TABLE_STARTS):
+        return True
+    after_number = stripped.lstrip("0123456789")
+    return after_number != stripped and after_number.startswith((". ", ") "))
+
+
+def is_heading(line):
+    """True for "# Title" up to "###### Title", but not "#12" in a sentence."""
+    after_hashes = line.lstrip("#")
+    hashes = len(line) - len(after_hashes)
+    return 1 <= hashes <= 6 and (after_hashes == "" or after_hashes[0].isspace())
+
+
+def is_html_block(line):
+    """True for "<!--" and block tags such as "<table>" or "</PRE>", but not "<sup>"."""
+    lowered = line.lower()
+    if lowered.startswith("<!--"):
+        return True
+    if not lowered.startswith("<"):
+        return False
+    tag = lowered[1:].removeprefix("/")
+    for name in HTML_BLOCK_TAGS:
+        next_character = tag[len(name):len(name) + 1]
+        if tag.startswith(name) and not (next_character.isalnum() or next_character == "_"):
+            return True
+    return False
+
+
+def is_structured_line(line):
+    """A line whose line break means something in Markdown, so it is never joined to the next."""
+    if is_list_quote_or_table(line) or is_fence(line) or is_heading(line) or is_html_block(line):
+        return True
+    return line.startswith(("    ", "\t"))
+
+
+def is_definition(line):
+    """True for "[w]: https://..." or "[^1]: note", but not "[sic]:no space"."""
+    if indent_of(line) > 3:
+        return False
+    stripped = line.lstrip(" ")
+    close = stripped.find("]")
+    if not stripped.startswith("[") or close < 2 or stripped[close + 1:close + 2] != ":":
+        return False
+    after_colon = stripped[close + 2:]
+    return after_colon == "" or after_colon[0].isspace()
 
 
 def is_definition_block(lines):
     """Prettier may wrap a long definition onto indented lines below it."""
-    if not DEFINITION.match(lines[0]):
+    if not is_definition(lines[0]):
         return False
-    return all(DEFINITION.match(line) or line[:1].isspace() for line in lines[1:])
+    return all(is_definition(line) or line[:1].isspace() for line in lines[1:])
+
+
+def is_structured_block(lines):
+    return any(is_structured_line(line) for line in lines) or is_definition_block(lines)
+
+
+def join_paragraph(lines):
+    """Joins a paragraph's lines with spaces, but keeps a hard break (two spaces or a backslash)."""
+    joined = lines[0]
+    for previous, line in zip(lines, lines[1:]):
+        keeps_break = previous.endswith("  ") or previous.endswith("\\")
+        joined += ("\n" if keeps_break else " ") + line
+    return joined
+
+
+def split_into_blocks(body):
+    """The body's blocks of lines, with the blank lines between them kept as they are."""
+    blocks, current = [], []
+    for line in body.split("\n"):
+        if line.strip():
+            current.append(line)
+            continue
+        if current:
+            blocks.append(current)
+            current = []
+        blocks.append(line)
+    if current:
+        blocks.append(current)
+    return blocks
 
 
 def unwrap_lines(body):
-    """Joins the wrapped lines of plain paragraphs, keeping hard breaks (two spaces or a backslash).
-    Tables, lists, code, and other blocks keep their lines."""
-    blocks = re.split(r"(\n\s*\n)", body)
+    """Joins the wrapped lines of plain paragraphs. Tables, lists, code, and other blocks keep theirs."""
     in_fence = False
-    for index in range(0, len(blocks), 2):
-        block = blocks[index]
-        lines = block.split("\n")
-        structured = (in_fence or any(STRUCTURED_LINE.match(line) for line in lines)
-                      or is_definition_block(lines))
-        if sum(1 for line in lines if FENCE.match(line)) % 2 == 1:
+    out = []
+    for block in split_into_blocks(body):
+        if isinstance(block, str):
+            out.append(block)
+            continue
+        if in_fence or is_structured_block(block):
+            out.append("\n".join(block))
+        else:
+            out.append(join_paragraph(block))
+        if sum(1 for line in block if is_fence(line)) % 2 == 1:
             in_fence = not in_fence
-        if not structured:
-            block = re.sub(r"( {2,}|\\)\n", lambda match: match.group(1) + "\u2028", block)
-            blocks[index] = block.replace("\n", " ").replace("\u2028", "\n")
-    return "".join(blocks)
+    return "\n".join(out)
 
 
 DOWNLOAD_NAME = "back-over-the-range"
