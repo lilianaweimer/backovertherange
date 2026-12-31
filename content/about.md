@@ -1,7 +1,10 @@
 <!--
 This is the About page. Edit freely: it's Markdown.
 Each "## Heading" becomes a section, and gets a link in the page's side menu.
-{{contact_email}} is filled in from data/site.yml.
+{{contact_email}}, {{license}}, {{site_url}}, and {{dataset_citation}} are filled in from
+data/site.yml; {{download_json}}, {{download_guides}}, {{download_places}}, and
+{{download_entries}} become the addresses of the download files, and {{updated}} the date of the
+latest change.
 -->
 
 # About
@@ -39,6 +42,22 @@ anymore. My own notes on the present may also be out of date.
 I make no claim about whether any place can be visited, and take no responsibility for anyone who
 goes. The "Get there" links open third-party map apps, which may route you somewhere you should not
 go. Please check current conditions and permissions yourself, and respect property and closures.
+
+## Using and citing this data
+
+The data and the site's own writing are shared under {{license}}: you can reuse them for any purpose
+if you credit Back Over the Range and link to the license. The quotes come from public-domain
+guides. Photos and decorative images are not covered.
+
+Download everything as [JSON]({{download_json}}), or as CSV files of the
+[guides]({{download_guides}}), [places]({{download_places}}), and [entries]({{download_entries}}).
+The files are rebuilt every time the site is updated, and are dated by that update.
+
+To cite the whole project:
+
+> {{dataset_citation}}
+
+To cite one place, use the "Cite this page" box on that place's page.
 
 ## About me
 

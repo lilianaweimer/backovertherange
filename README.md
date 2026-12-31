@@ -38,10 +38,13 @@ you; the build only cares about the `place:` field and which guide folder a file
 
 All the text on the site lives in plain files, so you never need to touch the HTML:
 
-- **Tagline, intro line above the map search, marquee, contact email:** `data/site.yml`.
+- **Tagline, intro line above the map search, marquee, contact email, site address, license:**
+  `data/site.yml`.
 - **About and Learn more:** `content/about.md` and `content/learn-more.md`. `{{guides}}` on Learn
-  more becomes a list of every guide in `data/guides.yml`. Markdown; each `## Heading` becomes a
-  section with its own link (`#/about/contact` jumps to the Contact section).
+  more becomes a list of every guide in `data/guides.yml`. `{{license}}`, `{{site_url}}` and
+  `{{updated}}` (date of the latest change) are filled in too, for the "Using and citing this data"
+  section on About. Markdown; each `## Heading` becomes a section with its own link
+  (`#/about/contact` jumps to the Contact section).
 - **A guide's page:** `summary`, `kind`, `covers` and `color` in `data/guides.yml`. `color` is that
   guide's map marker color. Places in more than one guide are grey.
 - **The words around picture galleries** (on place pages and collection pages): `gallery` in
@@ -404,7 +407,9 @@ Leave it empty and the counter stays hidden.
   the data. `dist/data.json` holds what the map and lists need (names, points, page numbers and a
   short snippet of each passage); the full passages and today's notes go in one small file per
   place, `dist/places/<place-id>.json`, which a place's page loads when it opens. That keeps the map
-  quick with thousands of entries. The build also shrinks published images over 1600px.
+  quick with thousands of entries. The build also shrinks published images over 1600px. It also
+  writes `dist/downloads/`: the same data as one JSON file and three CSV files (guides, places,
+  entries), without site-only fields like colors and photos, for others to reuse and cite.
 - `.github/workflows/site.yml` runs the build and publishes `dist/` to GitHub Pages.
 
 To add a status or category, add it to the lists at the top of `scripts/build.py`, give a status a
@@ -510,6 +515,62 @@ stamped: Stamped
 // site/app.js, in collectionGallery()
 { name: "stamped", label: words.stamped, choices: [["", words.anyone], ...stampers.map((name) => [name, name])] },
 ```
+
+## License and citing
+
+The data and writing are under CC BY 4.0 (`LICENSE-DATA.md`); the code is under MIT (`LICENSE`).
+`CITATION.cff` gives GitHub's "Cite this repository" button. Each place page has a "Cite this page"
+box, and the footer links to the downloads.
+
+The site's address and license are in `data/site.yml`, and so are the words for citing, under
+`citing:`. The parts in curly brackets are filled in by the site; keep them as they are:
+
+```yaml
+url: https://backovertherange.com/ # the full address, starting with https://
+license: CC BY 4.0
+license_url: https://creativecommons.org/licenses/by/4.0/
+
+citing:
+  heading: Cite this page
+  title: "“{name}.”" # how a place's name is written in its citation
+  citation: "{title} Back Over the Range. Accessed {date}. {address}"
+  copy_button: Copy citation
+  copied: Copied!
+  copy_prompt: "Copy this:" # shown if the browser can't copy on its own
+  reuse: Free to reuse under {license} with credit.
+  details_link: Downloads and details
+  footer: Data {license}
+  footer_link: Cite or download
+  about_section: using-and-citing-this-data # the About section the links open
+  dataset_citation: "Back Over the Range. Dataset, version {version}. {address}"
+  dataset_notes: Quotes are transcribed from public-domain guides; ...
+```
+
+Every line under `citing:` is needed; the check names any that are missing, and checks that About
+has the section named in `about_section`. On About, `{{dataset_citation}}` and the file addresses
+`{{download_json}}`, `{{download_guides}}`, `{{download_places}}`, and `{{download_entries}}` are
+filled in too, so the project citation and file names are written once, and the words around them
+stay yours to change:
+
+```markdown
+Download everything as [JSON]({{download_json}}), or as CSV files of the
+[guides]({{download_guides}}), [places]({{download_places}}), and [entries]({{download_entries}}).
+```
+
+A misspelled placeholder (anything in `{{ }}` that the site doesn't know) is reported by the check
+rather than shown as typed. Placeholders inside `<!-- -->` notes are ignored. The check also stops a
+`url` that doesn't start with `https://`, and a `license_url` with no `license`. Leave `license`
+empty to hide the license line in the footer and the "Free to reuse" line under each citation; the
+check then also asks you to take the reuse paragraph (the one with `{{license}}`) out of
+`content/about.md`, so About doesn't offer the data under no license.
+
+Each build also writes `dist/downloads/`: the same data as one JSON file and three CSV files
+(guides, places, and entries), without site-only fields like colors and photos. Places include their
+notes (the text below the second `---`). In the CSV files, a list becomes one cell with items split
+by semicolons, and true/false becomes yes/no. Quotes lose the line wrapping of the entry files, so
+each paragraph is one line; blank lines between paragraphs, and line breaks made with two trailing
+spaces or a backslash, are kept. Tables, lists (nested ones too), quotes, headings, code, link
+definitions, and HTML blocks keep their lines exactly as written.
 
 ## Finding more guides
 

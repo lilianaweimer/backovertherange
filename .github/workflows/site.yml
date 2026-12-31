@@ -38,6 +38,8 @@ jobs:
         run: npm run format:check
       - name: Check the data and build the site
         run: python scripts/build.py
+      - name: Run the tests
+        run: python -m unittest discover tests
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

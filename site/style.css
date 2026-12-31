@@ -1,6 +1,4 @@
-/* Back Over the Range
-   Colors from the Keystone presentation (sage and cream), with a GeoCities
-   coat of paint. Change a color once here and it changes everywhere. */
+/* Change a color once here and it changes everywhere. */
 
 :root {
   --sage: #b6d7a8;
@@ -34,7 +32,6 @@ body {
   font-family: var(--body);
   font-size: 18px;
   line-height: 1.5;
-  /* The tiled star background. */
   background-color: var(--cream);
   background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2256%22%20height%3D%2256%22%3E%3Crect%20width%3D%2256%22%20height%3D%2256%22%20fill%3D%22%23FFF2CD%22/%3E%3Cpath%20d%3D%22M14%208%20l2.2%204.6%205%20.7-3.6%203.5.9%205-4.5-2.4-4.5%202.4.9-5-3.6-3.5%205-.7z%22%20fill%3D%22%23EADDB0%22/%3E%3Ccircle%20cx%3D%2242%22%20cy%3D%2240%22%20r%3D%222%22%20fill%3D%22%23E3D3A0%22/%3E%3Ccircle%20cx%3D%2242%22%20cy%3D%2240%22%20r%3D%226%22%20fill%3D%22none%22%20stroke%3D%22%23EADDB0%22%20stroke-width%3D%221%22/%3E%3C/svg%3E");
 }
@@ -99,8 +96,6 @@ img {
   color: var(--ink-mute);
   font-size: 0.88em;
 }
-/* The · between items: a little extra room on the right, where the font sets it tight. */
-/* The dot between bits of a line, with the same space on both sides. */
 .sep {
   margin: 0 0.15em;
 }
@@ -189,9 +184,7 @@ img {
 .marquee-track span {
   flex: none;
 }
-/* Pointing at the text holds it still for reading. Only the text counts, not the
-   pause button, so pressing play starts it moving again right away. Phones have no
-   real hover (a tap leaves one stuck), so they rely on the button alone. */
+/* Hovering the text holds it still. Phones have no real hover, so they use the button. */
 .marquee.paused .marquee-track {
   animation-play-state: paused;
 }
@@ -200,7 +193,6 @@ img {
     animation-play-state: paused;
   }
 }
-/* The small beveled pause button at the right end of the marquee. */
 .marquee-pause {
   position: absolute;
   top: 50%;
@@ -328,7 +320,6 @@ button.btn {
   vertical-align: 0;
   flex: none;
 }
-/* An icon for a kind of place (site/images/categories/), drawn in the current text color. */
 .category-icon {
   display: inline-block;
   width: 16px;
@@ -338,7 +329,6 @@ button.btn {
   -webkit-mask: var(--icon) center / contain no-repeat;
   mask: var(--icon) center / contain no-repeat;
 }
-/* A place's badge: its guide's color with the icon for its kind of place on top. */
 .place-badge {
   display: inline-flex;
   align-items: center;
@@ -370,7 +360,6 @@ button.btn {
   margin: 0;
   box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
 }
-/* A row of buttons or tags that wraps onto more lines when it runs out of room. */
 .category-buttons,
 .tags {
   display: flex;
@@ -502,7 +491,6 @@ button.btn {
   margin: 0;
 }
 
-/* The filters and sort, shared by the map's sidebar and the Places page. */
 .filter-panel {
   display: flex;
   flex-direction: column;
@@ -547,7 +535,6 @@ button.btn {
   color: var(--ink-soft);
 }
 
-/* On the Places page the filters sit in a box above the table, folded on a phone. */
 .filter-box {
   margin: 0 0 6px;
   padding: 14px 16px;
@@ -815,8 +802,7 @@ details summary {
 .illus {
   margin: 0;
 }
-/* Every picture in a row stands the same height, bottom-aligned so the captions line up, and
-   its frame hugs the picture whatever its shape. */
+/* One height across a row, bottom-aligned so the captions line up. */
 .illus .zoom {
   display: flex;
   align-items: flex-end;
@@ -856,7 +842,6 @@ details summary {
   gap: 18px 16px;
   align-items: start;
 }
-/* A picture that opens the large view when clicked. */
 .zoom {
   display: block;
   width: 100%;
@@ -877,7 +862,6 @@ details summary {
   display: block;
 }
 
-/* A collection's page: the title and intro, then its pictures, filling from the left. */
 .collection-head {
   margin-bottom: 18px;
   max-width: 46rem;
@@ -889,7 +873,6 @@ details summary {
   max-width: 60rem;
   align-items: start;
 }
-/* A framed picture that fills its column. */
 .collection-cover,
 .photo img {
   display: block;
@@ -1044,7 +1027,6 @@ body.lb-open {
   .collection-cover {
     max-width: 200px;
   }
-  /* Two pictures across on a phone; tap one to see it large. */
   .illus-grid {
     --tile-height: 140px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1120,7 +1102,6 @@ body.lb-open {
   margin: 0;
 }
 
-/* A list without bullets or indent. */
 .guide-list,
 .sub-places {
   list-style: none;
@@ -1388,7 +1369,6 @@ img.new {
   .filter-box .filter-search {
     grid-column: 1 / -1;
   }
-  /* Places: one stacked row per place instead of four columns. */
   #places-table,
   #places-table tbody,
   #places-table tr,
@@ -1432,6 +1412,13 @@ img.new {
   #places-table td:nth-child(3) br {
     display: none;
   }
+}
+
+/* Cite this page */
+.cite-text {
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
 }
 
 /* Sub-places */
@@ -1624,7 +1611,6 @@ details.guide-section {
   }
 }
 
-/* "More filters" folds away the less-used filters. */
 details.more-filters {
   border-top: 0;
   padding: 0;
@@ -1644,7 +1630,6 @@ details.more-filters {
   color: #2e6b26;
 }
 
-/* The small map on a place page, in the "today" box. */
 .minimap {
   height: 240px;
   border: 2px inset #9dbf8e;
@@ -1677,7 +1662,6 @@ details.more-filters {
   }
 }
 
-/* Filter and sort menus above a shorter list, such as the Guides page or a collection's pictures. */
 .list-controls {
   display: flex;
   flex-wrap: wrap;

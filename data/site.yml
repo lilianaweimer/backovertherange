@@ -81,3 +81,33 @@ contact_email: hello@backovertherange.com
 # 2. In GoatCounter: Settings -> tick "Allow adding visitor counts on your website"
 # 3. Put the code here, between the quotes. Leave it empty to hide the counter.
 goatcounter: "coronata"
+
+# The site's address, used in citations and the downloadable data.
+url: https://backovertherange.com/
+
+# The license for the data and the site's own writing (see LICENSE-DATA.md).
+# Shown in the footer, on the About page, and in the downloads.
+license: CC BY 4.0
+license_url: https://creativecommons.org/licenses/by/4.0/
+
+# The words for citing the site: the "Cite this page" box on each place and the footer line.
+# {title}, {date}, {address}, and {license} are filled in by the site.
+citing:
+  heading: Cite this page
+  # How a place's name is written in its citation; {name} is the place's name.
+  title: "“{name}.”"
+  citation: "{title} Back Over the Range. Accessed {date}. {address}"
+  copy_button: Copy citation
+  copied: Copied!
+  copy_prompt: "Copy this:"
+  reuse: Free to reuse under {license} with credit.
+  details_link: Downloads and details
+  footer: Data {license}
+  footer_link: Cite or download
+  # The About section the citation links open: the part after #/about/ in that section's link.
+  about_section: using-and-citing-this-data
+  # In the downloadable data. {version} is the date of the latest change.
+  dataset_citation: "Back Over the Range. Dataset, version {version}. {address}"
+  dataset_notes:
+    Quotes are transcribed from public-domain guides; spelling follows the original. Markdown is
+    used for italics in quotes. Coordinates are WGS 84 decimal degrees.

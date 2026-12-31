@@ -14,12 +14,16 @@ Reads:
 Writes:
     dist/                 a copy of site/ plus...
     dist/data.json        every guide, place and entry, ready for the map
+    dist/downloads/       the same data for others to reuse and cite: one JSON
+                          file and three CSV files (guides, places, entries)
 
 Every problem is reported in plain words with the file it is in. If any
 problem is found, the script stops with an error so nothing broken goes live.
 """
 
+import csv
 import datetime
+import io
 import hashlib
 import html
 import json
@@ -284,6 +288,7 @@ def load_places():
             "photos": load_photos(path, fields.get("photos")),
             "tags": [tag.lower() for tag in as_list(fields.get("tags"))],
             "notes_html": to_html(body),
+            "notes_md": unwrap_lines(body),  # for the downloads only; dropped from data.json
             "read_more": read_more(path, fields.get("read_more"), ""),
             "entries": [],
             "_path": path,
@@ -417,6 +422,7 @@ def load_entries(guides, places):
             "summary": plain(fields.get("summary")),
             "excerpt_html": excerpt_html,  # empty: the whole passage is short enough to show
             "quote_html": quote_html,
+            "quote_md": unwrap_lines(body),  # for the downloads only; dropped from data.json
             "illustration": illustration,
             "image": check_image(path, fields.get("image")) if fields.get("image") else "",
             "facts": [plain(fact) for fact in facts if plain(fact)],
@@ -536,6 +542,8 @@ def resize_images(folder):
 # Groups of name: words lines in data/site.yml, and the names each group needs. The words
 # themselves live only in site.yml, so they are edited in one place.
 SITE_WORDS = {
+    "citing": ["heading", "citation", "copy_button", "copy_prompt", "reuse", "details_link", "footer",
+               "footer_link", "dataset_citation", "dataset_notes", "title", "copied", "about_section"],
     "gallery": ["place_heading", "collection_heading", "hint", "from_book"],
     "minimap": ["big_map_link", "label"],
     "places": ["lede", "map_link", "filter_heading", "sort_label", "sort_name", "sort_guide",
@@ -546,6 +554,7 @@ SITE_WORDS = {
                    "guides_count", "pictures_count", "no_match"],
 }
 SITE_DEFAULTS = {"goatcounter": "", "tagline": "", "intro": "", "marquee": [], "contact_email": "",
+                 "url": "", "license": "", "license_url": "",
                  **{name: {key: "" for key in keys} for name, keys in SITE_WORDS.items()}}
 
 
@@ -579,6 +588,12 @@ def load_site_settings():
     if code and not ID_PATTERN.match(code):
         problem(path, f"goatcounter should be just the code, like backovertherange (got '{code}').")
         code = ""
+    address = plain(fields.get("url"))
+    if address and not address.startswith("https://"):
+        problem(path, f"url should be the full address, starting with https:// (got '{address}').")
+        address = ""
+    if plain(fields.get("license_url")) and not plain(fields.get("license")):
+        problem(path, "license_url is filled in but license is empty. Name the license, like CC BY 4.0.")
     marquee = fields.get("marquee") or []
     if isinstance(marquee, str):
         marquee = [marquee]
@@ -588,6 +603,9 @@ def load_site_settings():
         "intro": plain(fields.get("intro")),
         "marquee": [plain(message) for message in marquee if plain(message)],
         "contact_email": plain(fields.get("contact_email")),
+        "url": address.rstrip("/") + "/" if address else "",
+        "license": plain(fields.get("license")),
+        "license_url": plain(fields.get("license_url")),
         **{name: site_words(path, fields, name) for name in SITE_WORDS},
     }
 
@@ -756,8 +774,7 @@ def guide_list_markdown(guides):
 
 
 def load_pages(site, guides):
-    """The About and Learn more pages.
-    {{contact_email}} becomes the address in data/site.yml; {{guides}} becomes a list of every guide."""
+    """The About and Learn more pages, with their {{placeholders}} filled in."""
     pages = {}
     for name in ("about", "learn-more"):
         path = CONTENT / f"{name}.md"
@@ -767,8 +784,252 @@ def load_pages(site, guides):
         text = path.read_text(encoding="utf-8").strip()
         text = text.replace("{{contact_email}}", site["contact_email"])
         text = text.replace("{{guides}}", guide_list_markdown(guides))
+        if "{{license}}" in without_comments(text) and not site["license"]:
+            problem(path, "this page uses {{license}}, but license is empty in data/site.yml. Name the "
+                          "license there, or take out the paragraph that offers the data for reuse.")
+        text = fill_citing_placeholders(text, site, last_updated())
+        for unknown in placeholders_in(without_comments(text)):
+            problem(path, f"{unknown} isn't a placeholder the site knows, so it would show as typed. "
+                          "Check its spelling against the list at the top of the file.")
         pages[name] = page_html(text)
+    section = site["citing"]["about_section"]
+    if section and "about" in pages and f'id="{section}"' not in pages["about"]:
+        problem(CONTENT / "about.md", f"there's no section for citing: about_section: {section}. Use the link "
+                                      "of the About heading that the citation links should open.")
     return pages
+
+
+def without_comments(text):
+    """A page's text without its <!-- --> notes to editors."""
+    kept = []
+    while "<!--" in text:
+        before, _, rest = text.partition("<!--")
+        if "-->" not in rest:
+            break
+        kept.append(before)
+        text = rest.partition("-->")[2]
+    return "".join(kept) + text
+
+
+def placeholders_in(text):
+    """Each "{{name}}" left in the text, typed as it is. In "{{{name}}}" it finds "{{name}}"."""
+    found = []
+    for piece in text.split("{{")[1:]:
+        name, closed, _ = piece.lstrip("{").partition("}}")
+        if closed and "{" not in name and "}" not in name:
+            found.append("{{" + name + "}}")
+    return found
+
+
+def fill_citing_placeholders(text, site, version):
+    license_md = f"[{site['license']}]({site['license_url']})" if site["license_url"] else site["license"]
+    text = text.replace("{{license}}", license_md)
+    text = text.replace("{{dataset_citation}}", dataset_citation(site, version))
+    for placeholder, address in download_addresses().items():
+        text = text.replace("{{" + placeholder + "}}", address)
+    return text.replace("{{site_url}}", site["url"]).replace("{{updated}}", version)
+
+
+def dataset_citation(site, version):
+    return site["citing"]["dataset_citation"].replace("{version}", version).replace("{address}", site["url"]).strip()
+
+
+def download_addresses():
+    """File addresses by placeholder name. The words around the links live in about.md."""
+    addresses = {"download_json": f"downloads/{DOWNLOAD_NAME}.json"}
+    for name in CSV_NAMES:
+        addresses[f"download_{name}"] = f"downloads/{DOWNLOAD_NAME}-{name}.csv"
+    return addresses
+
+
+LIST_QUOTE_OR_TABLE_STARTS = ("- ", "* ", "+ ", ">", "|")
+CODE_FENCES = ("```", "~~~")
+HTML_BLOCK_TAGS = ("table", "div", "p", "ul", "ol", "pre", "blockquote", "figure", "details", "script",
+                   "style", "textarea")
+
+
+def indent_of(line):
+    return len(line) - len(line.lstrip(" "))
+
+
+def is_fence(line):
+    """True for "```" or "~~~", indented up to three spaces."""
+    return indent_of(line) <= 3 and line.lstrip(" ").startswith(CODE_FENCES)
+
+
+def is_list_quote_or_table(line):
+    """True for "- item", "2. item", "3) item", "> quote", or "| cell |", nested ones too."""
+    stripped = line.lstrip()
+    if stripped.startswith(LIST_QUOTE_OR_TABLE_STARTS):
+        return True
+    after_number = stripped.lstrip("0123456789")
+    return after_number != stripped and after_number.startswith((". ", ") "))
+
+
+def is_heading(line):
+    """True for "# Title" up to "###### Title", but not "#12" in a sentence."""
+    after_hashes = line.lstrip("#")
+    hashes = len(line) - len(after_hashes)
+    return 1 <= hashes <= 6 and (after_hashes == "" or after_hashes[0].isspace())
+
+
+def is_html_block(line):
+    """True for "<!--" and block tags such as "<table>" or "</PRE>", but not "<sup>"."""
+    lowered = line.lower()
+    if lowered.startswith("<!--"):
+        return True
+    if not lowered.startswith("<"):
+        return False
+    tag = lowered[1:].removeprefix("/")
+    return any(starts_with_word(tag, name) for name in HTML_BLOCK_TAGS)
+
+
+def starts_with_word(text, word):
+    """True when text starts with word as a whole word: "p class" and "p>" do, "pre" doesn't."""
+    after = text.removeprefix(word)
+    if after == text:
+        return False
+    return after == "" or not (after[0].isalnum() or after[0] == "_")
+
+
+def is_structured_line(line):
+    """A line whose line break means something in Markdown, so it is never joined to the next."""
+    if is_list_quote_or_table(line) or is_fence(line) or is_heading(line) or is_html_block(line):
+        return True
+    return line.startswith(("    ", "\t"))
+
+
+def is_definition(line):
+    """True for "[w]: https://..." or "[^1]: note", but not "[sic]:no space"."""
+    if indent_of(line) > 3:
+        return False
+    stripped = line.lstrip(" ")
+    if not stripped.startswith("["):
+        return False
+    label, closed, rest = stripped[1:].partition("]")
+    if not label or not closed or not rest.startswith(":"):
+        return False
+    after_colon = rest[1:]
+    return after_colon == "" or after_colon[0].isspace()
+
+
+def is_definition_block(lines):
+    """Prettier may wrap a long definition onto indented lines below it."""
+    if not is_definition(lines[0]):
+        return False
+    return all(is_definition(line) or line[:1].isspace() for line in lines[1:])
+
+
+def is_structured_block(lines):
+    return any(is_structured_line(line) for line in lines) or is_definition_block(lines)
+
+
+def join_paragraph(lines):
+    """Joins a paragraph's lines with spaces, but keeps a hard break (two spaces or a backslash)."""
+    joined = lines[0]
+    for previous, line in zip(lines, lines[1:]):
+        keeps_break = previous.endswith(("  ", "\\"))
+        joined += ("\n" if keeps_break else " ") + line
+    return joined
+
+
+def split_into_blocks(body):
+    """The body's blocks of lines. Each blank line between them is a block of its own."""
+    blocks, current = [], []
+    for line in body.split("\n"):
+        if line.strip():
+            current.append(line)
+            continue
+        if current:
+            blocks.append(current)
+            current = []
+        blocks.append([line])
+    if current:
+        blocks.append(current)
+    return blocks
+
+
+def is_blank(block):
+    return not block[0].strip()
+
+
+def unwrap_lines(body):
+    """Joins the wrapped lines of plain paragraphs. Tables, lists, code, and other blocks keep theirs."""
+    in_fence = False
+    out = []
+    for block in split_into_blocks(body):
+        if is_blank(block):
+            out.append(block[0])
+            continue
+        if in_fence or is_structured_block(block):
+            out.append("\n".join(block))
+        else:
+            out.append(join_paragraph(block))
+        if sum(1 for line in block if is_fence(line)) % 2 == 1:
+            in_fence = not in_fence
+    return "\n".join(out)
+
+
+DOWNLOAD_NAME = "back-over-the-range"
+CSV_NAMES = ("guides", "places", "entries")
+
+
+def csv_text(header, rows):
+    """Commas, quotes, and line breaks inside a cell are quoted the standard way."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(header)
+    writer.writerows(rows)
+    return buffer.getvalue()
+
+
+GUIDE_FIELDS = ["id", "title", "short_title", "author", "year", "first_published", "publisher", "kind",
+                "scan_url", "hathitrust_url", "covers"]
+PLACE_FIELDS = ["id", "name", "parent", "region", "lat", "lon", "precision", "coords_source", "category",
+                "status", "status_summary", "former_names", "tags", "visited", "notes"]
+ENTRY_FIELDS = ["place", "guide", "name_in_guide", "page", "section", "summary", "mention", "quote",
+                "illustration", "facts"]
+
+
+def csv_cell(value):
+    """Lists become one cell, with items split by semicolons; yes/no for true/false."""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, list):
+        return "; ".join(str(item) for item in value)
+    return value
+
+
+def write_downloads(site, guides, places, version, folder):
+    """One JSON and three CSV files, without site-only fields such as colors, HTML, and photos."""
+    folder.mkdir(parents=True, exist_ok=True)
+    words = site["citing"]
+    out_guides = [{field: guide[field] for field in GUIDE_FIELDS} for guide in guides.values()]
+    out_places, out_entries = [], []
+    for place in places.values():
+        out_places.append({field: place[field] for field in PLACE_FIELDS if field != "notes"}
+                          | {"notes": place["notes_md"]})
+        for entry in place["entries"]:
+            out_entries.append({
+                "place": place["id"],
+                **{field: entry[field] for field in ENTRY_FIELDS if field not in ("place", "quote")},
+                "quote": entry["quote_md"],
+            })
+    about = {
+        "url": site["url"],
+        "version": version,
+        "license": site["license"],
+        "license_url": site["license_url"],
+        "cite_as": dataset_citation(site, version),
+        "notes": words["dataset_notes"],
+    }
+    full = {"about": about, "guides": out_guides, "places": out_places, "entries": out_entries}
+    (folder / f"{DOWNLOAD_NAME}.json").write_text(json.dumps(full, ensure_ascii=False, indent=1), encoding="utf-8")
+    tables = ((GUIDE_FIELDS, out_guides), (PLACE_FIELDS, out_places), (ENTRY_FIELDS, out_entries))
+    for name, (fields, rows) in zip(CSV_NAMES, tables):
+        text = csv_text(fields, ([csv_cell(row[field]) for field in fields] for row in rows))
+        # utf-8-sig so Excel shows accented letters correctly
+        (folder / f"{DOWNLOAD_NAME}-{name}.csv").write_text(text, encoding="utf-8-sig")
 
 
 def main():
@@ -805,10 +1066,16 @@ def main():
     if DIST.exists():
         shutil.rmtree(DIST)
     shutil.copytree(SITE, DIST)
+    version = last_updated()
+    write_downloads(site, guides, places, version, DIST / "downloads")
+    for place in places.values():
+        for entry in place["entries"]:
+            entry.pop("quote_md", None)
+        place.pop("notes_md", None)
     make_thumbnails(collections)
     out = {
         "built": datetime.date.today().isoformat(),
-        "updated": last_updated(),
+        "updated": version,
         "site": site,
         "guides": list(guides.values()),
         "places": list(places.values()),
