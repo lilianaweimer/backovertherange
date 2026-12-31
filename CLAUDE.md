@@ -10,10 +10,11 @@ the rules that are only for this project.
 
 ## Code
 
-- **Keep it simple.** Pick the simplest thing that does the job. Reuse code that already exists, or
-  a well-known package, before writing your own, and name any new package at the top of the PR with
-  why it's needed. Anything used more than once becomes a shared function or CSS class. A true
-  one-off can stay inline.
+- **Keep it simple.** Pick the simplest thing that does the job. Ask what a human developer would
+  write and could easily maintain, not what's shortest or most optimal. Reuse code that already
+  exists, or a well-known package, before writing your own, and name any new package at the top of
+  the PR with why it's needed. Anything used more than once becomes a shared function or CSS class.
+  A true one-off can stay inline.
 - **Security checks never slip.** Never turn one off or skip it to get a PR through. Keep passwords,
   keys, and tokens out of the code. Before adding a package, check that it's well known, still
   looked after, and has no known security problems.
@@ -34,10 +35,12 @@ the rules that are only for this project.
   that, explain a change in a comment on the PR, and how something works in the Developer docs in
   Notion, starting from
   [How the site works](https://app.notion.com/p/445990de904f81cca480c3d9927ff2a9).
-- **Easy-to-read regexes.** Use plain code first, like `startsWith`, `includes`, or `split`. If a
-  regex is still the simplest way, keep it short, name it for what it matches, and add a one-line
-  comment with an example match, like `// matches "2026-12-31"`. Split a long one into smaller named
-  steps, and test what it matches and what it doesn't.
+- **Avoid regexes.** Ask what a human developer would write and could easily maintain. That's
+  usually plain code, like `startsWith`, `includes`, or `split`, or a well-known package for reading
+  code, HTML, or Markdown. Naming a regex doesn't make it fine by itself, and several in one file is
+  a sign to change the approach. If one is still the simplest way, keep it short, name it for what
+  it matches, and add a one-line comment with an example match, like `// matches "2026-12-31"`.
+  Split a long one into smaller named steps, and test what it matches and what it doesn't.
 - **Say why a check is turned off.** A comment that turns off a lint check gives the reason on the
   same line. Fix the code first where you can.
 - **No leftover debugging lines.** Scripts that print their results can keep them.
