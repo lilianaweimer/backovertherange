@@ -33,11 +33,11 @@ def snapshot():
 
 def build():
     result = subprocess.run([sys.executable, str(BUILD_SCRIPT)], cwd=ROOT)
-    stamp = time.strftime("%H:%M:%S")
+    time_now = time.strftime("%H:%M:%S")
     if result.returncode == 0:
-        print(f"[{stamp}] Built. Reload the browser.\n", flush=True)
+        print(f"[{time_now}] Built. Reload the browser.\n", flush=True)
     else:
-        print(f"[{stamp}] Build failed; the previous build is still being served.\n", flush=True)
+        print(f"[{time_now}] Build failed; the previous build is still being served.\n", flush=True)
     return result.returncode == 0
 
 
