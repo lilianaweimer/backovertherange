@@ -13,7 +13,8 @@ import time
 
 from paths import CONTENT, DATA, DIST, ROOT, SITE
 
-WATCHED = [DATA, CONTENT, SITE, ROOT / "scripts" / "build.py"]
+BUILD_SCRIPT = ROOT / "scripts" / "build.py"
+WATCHED = [DATA, CONTENT, SITE, BUILD_SCRIPT, ROOT / "scripts" / "paths.py"]
 POLL_SECONDS = 1.0
 
 
@@ -31,7 +32,7 @@ def snapshot():
 
 
 def build():
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "build.py")], cwd=ROOT)
+    result = subprocess.run([sys.executable, str(BUILD_SCRIPT)], cwd=ROOT)
     stamp = time.strftime("%H:%M:%S")
     if result.returncode == 0:
         print(f"[{stamp}] Built. Reload the browser.\n", flush=True)
