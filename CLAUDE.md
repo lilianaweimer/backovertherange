@@ -26,8 +26,14 @@ the rules that are only for this project.
 - **No nested ternaries.** Write a plain `if` instead.
 - **No bare `true` or `false` arguments** that change what a function does. Use two functions or a
   named choice.
-- **Name shared numbers and colors once.** Colors come from the variables at the top of
-  `site/style.css`.
+- **Name shared values once.** A number used in more than one place gets a name. Any value used in
+  more than one file, like a number, a piece of text, or a storage key, lives in a shared constants
+  file, in tests too. Group constants by what they're for, and keep a value used in only one file
+  there. Colors come from the variables at the top of `site/style.css`.
+- **Shared helper files.** A function used in more than one file lives in a helpers file, and each
+  place imports it. Repeated test setup, sample data, and checks get a test helpers file. Look for
+  an existing helper first, and group helpers by what they're for, not in one catch-all file. A
+  function used in only one file stays there.
 - **Files under about 150 lines** where that works. It's a goal, not a requirement.
 - **Few comments.** Write code that's clear without them. Add one only when the reason isn't obvious
   from the code, and keep it to a line or so. A longer one uses multiline syntax, like `/* */`, not
@@ -35,12 +41,13 @@ the rules that are only for this project.
   that, explain a change in a comment on the PR, and how something works in the Developer docs in
   Notion, starting from
   [How the site works](https://app.notion.com/p/445990de904f81cca480c3d9927ff2a9).
-- **Avoid regexes.** Ask what a human developer would write and could easily maintain. That's
-  usually plain code, like `startsWith`, `includes`, or `split`, or a well-known package for reading
-  code, HTML, or Markdown. Naming a regex doesn't make it fine by itself, and several in one file is
-  a sign to change the approach. If one is still the simplest way, keep it short, name it for what
-  it matches, and add a one-line comment with an example match, like `// matches "2026-12-31"`.
-  Split a long one into smaller named steps, and test what it matches and what it doesn't.
+- **Regexes: few and easy to read.** Ask what a human developer would write and could easily
+  maintain. That's usually plain code, like `startsWith`, `includes`, or `split`, or a well-known
+  package for reading code, HTML, or Markdown. The occasional short regex is fine if it's easy to
+  read and maintain. Naming a regex doesn't make it fine by itself, and several in one file is a
+  sign to change the approach. If one is still the simplest way, keep it short, name it for what it
+  matches, and add a one-line comment with an example match, like `// matches "2026-12-31"`. Split a
+  long one into smaller named steps, and test what it matches and what it doesn't.
 - **Say why a check is turned off.** A comment that turns off a lint check gives the reason on the
   same line. Fix the code first where you can.
 - **No leftover debugging lines.** Scripts that print their results can keep them.
