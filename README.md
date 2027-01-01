@@ -136,6 +136,9 @@ A failure names the file, line, and problem:
 scripts/build.py:42: the name 'p' is too short; write it out
 ```
 
+The check can't spot jargon or squashed-together words like `lerp`, so look for those when
+reviewing.
+
 A few short names are allowed, such as the loop counter `i` and the `$` helper in `site/app.js`. To
 allow another one that reads clearly on its own, add it to the list in `name-rules.json`, which both
 checks use:

@@ -18,9 +18,11 @@ the rules that are only for this project.
 - **Security checks never slip.** Never turn one off or skip it to get a PR through. Keep passwords,
   keys, and tokens out of the code. Before adding a package, check that it's well known, still
   looked after, and has no known security problems.
-- **Readable names.** In JavaScript and Python, write `place`, `entry`, `guide`, or `event`, not
-  `p`, `e`, or `g`. A loop counter like `i` is fine, and so are `x` and `y` for a position, and the
-  `$` and `esc` helpers in `site/app.js`.
+- **Readable names.** Function and variable names are written out. In JavaScript and Python, write
+  `place`, `entry`, `guide`, or `event`, not `p`, `e`, or `g`. Avoid jargon and squashed-together
+  words, even common ones, like `lerp`. Say what it does in plain words, like `valueBetween`. A name
+  that a package sets is fine where you call it. A loop counter like `i` is fine, and so are `x` and
+  `y` for a position, and the `$` and `esc` helpers in `site/app.js`.
 - **Always use braces on `if`,** early returns included, with the body on its own line. Python has
   no braces, but the body still gets its own line.
 - **No nested ternaries.** Write a plain `if` instead.

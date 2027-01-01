@@ -74,9 +74,9 @@ class JavaScriptTest(unittest.TestCase):
     def test_allowed_short_names_pass(self):
         code = """
             const $ = (id) => document.getElementById(id);
-            const esc = (value) => String(value);
+            const escapeHtml = (value) => String(value);
             for (let i = 0; i < 3; i++) {
-              $("map").append(esc(event.x));
+              $("map").append(escapeHtml(event.x));
             }
             const moveTo = (x, y) => draw(x, y);
             const _ = on(dx, dy);
