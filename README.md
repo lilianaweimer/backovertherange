@@ -30,6 +30,7 @@ templates/
 scripts/
   build.py                         checks the data and builds the site
   serve.py                         previews the site on your own computer
+  paths.py                         the folder locations both scripts use
 CLAUDE.md                          the rules for changing the code, for people and AI helpers
 ```
 

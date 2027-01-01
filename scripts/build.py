@@ -18,11 +18,8 @@ from pathlib import Path
 import markdown
 import yaml
 
-ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
-SITE = ROOT / "site"
-DIST = ROOT / "dist"
-CONTENT = ROOT / "content"
+from paths import CONTENT, DATA, DIST, ROOT, SITE
+
 IMAGES = SITE / "images"
 
 # The README lists what else a new category or status needs.

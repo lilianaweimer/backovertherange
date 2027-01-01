@@ -10,11 +10,10 @@ import subprocess
 import sys
 import threading
 import time
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-DIST = ROOT / "dist"
-WATCHED = [ROOT / "data", ROOT / "content", ROOT / "site", ROOT / "scripts" / "build.py"]
+from paths import CONTENT, DATA, DIST, ROOT, SITE
+
+WATCHED = [DATA, CONTENT, SITE, ROOT / "scripts" / "build.py"]
 POLL_SECONDS = 1.0
 
 
