@@ -30,7 +30,7 @@ COLLECTION_KINDS = {"book", "artist", "archive"}
 COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 ID_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-FIELDS_AND_TEXT = re.compile(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", re.DOTALL)
+FIELDS_AND_TEXT_PATTERN = re.compile(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", re.DOTALL)
 
 problems = []
 
@@ -42,7 +42,7 @@ def problem(path, message):
 def read_markdown_file(path):
     """Return (fields, body) from a file with --- fields --- at the top."""
     text = path.read_text(encoding="utf-8")
-    match = FIELDS_AND_TEXT.match(text)
+    match = FIELDS_AND_TEXT_PATTERN.match(text)
     if not match:
         problem(path, "the file must start with a line '---', then the fields, then another '---'.")
         return None, ""
@@ -340,14 +340,14 @@ def first_page(page):
 
 def load_entries(guides, places):
     count = 0
-    entries_dir = DATA / "entries"
+    entries_folder = DATA / "entries"
     # Sorted by guide folder, then file name, so filing into subfolders doesn't change the order.
-    by_guide_then_name = lambda path: (path.relative_to(entries_dir).parts[0], path.name, path)
-    for path in sorted(entries_dir.rglob("*.md"), key=by_guide_then_name):
+    by_guide_then_name = lambda path: (path.relative_to(entries_folder).parts[0], path.name, path)
+    for path in sorted(entries_folder.rglob("*.md"), key=by_guide_then_name):
         fields, body = read_markdown_file(path)
         if fields is None:
             continue
-        parts = path.relative_to(entries_dir).parts
+        parts = path.relative_to(entries_folder).parts
         folder = parts[0] if len(parts) > 1 else ""
         guide_id = plain(fields.get("guide")) or folder
         place_id = plain(fields.get("place")) or path.stem

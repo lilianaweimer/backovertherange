@@ -15,7 +15,7 @@ from paths import CONTENT, DATA, DIST, ROOT, SITE
 
 BUILD_SCRIPT = ROOT / "scripts" / "build.py"
 WATCHED = [DATA, CONTENT, SITE, BUILD_SCRIPT, ROOT / "scripts" / "paths.py"]
-POLL_SECONDS = 1.0
+SECONDS_BETWEEN_CHECKS = 1.0
 
 
 def snapshot():
@@ -43,7 +43,7 @@ def build():
 
 def watch_and_rebuild(previous):
     while True:
-        time.sleep(POLL_SECONDS)
+        time.sleep(SECONDS_BETWEEN_CHECKS)
         current = snapshot()
         if current != previous:
             changed = [
@@ -73,7 +73,7 @@ def main():
     if not build():
         print("Fix the problems above; serving will start once a build succeeds.", flush=True)
         while not build():
-            time.sleep(POLL_SECONDS * 3)
+            time.sleep(SECONDS_BETWEEN_CHECKS * 3)
     handler = functools.partial(QuietHandler, directory=str(DIST))
     server = http.server.ThreadingHTTPServer(("", port), handler)
     threading.Thread(target=watch_and_rebuild, args=(baseline,), daemon=True).start()
