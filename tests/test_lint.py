@@ -15,7 +15,9 @@ import check_python  # needs the path above
 
 def check_javascript(code):
     command = ["npx", "eslint", "--stdin", "--stdin-filename", "site/snippet.js"]
-    result = subprocess.run(command, input=code, capture_output=True, text=True, cwd=check_python.ROOT)
+    result = subprocess.run(
+        command, input=code, capture_output=True, text=True, cwd=check_python.ROOT
+    )
     return result.returncode, result.stdout + result.stderr
 
 
