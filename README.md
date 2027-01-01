@@ -137,16 +137,11 @@ scripts/build.py:42: the name 'p' is too short; write it out
 ```
 
 A few short names are allowed, such as the loop counter `i` and the `$` helper in `site/app.js`. To
-allow another one that reads clearly on its own, add it to the list for its language:
+allow another one that reads clearly on its own, add it to the list in `name-rules.json`, which both
+checks use:
 
-```js
-// eslint.config.mjs
-exceptions: ["i", "$", "id", "on", "x", "y", "dx", "dy"],
-```
-
-```python
-# scripts/check_python.py
-ALLOWED_NAMES = {"i", "id", "x", "y", "_"}
+```json
+"allowedShortNames": ["i", "id", "on", "x", "y", "dx", "dy", "$", "_"]
 ```
 
 ## Adding data

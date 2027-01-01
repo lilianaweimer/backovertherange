@@ -4,14 +4,14 @@
 # Ruff has no name-length rule, and Pylint misses names in lambdas and top-level loops.
 
 import ast
+import json
 import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLDERS = [ROOT / "scripts", ROOT / "tests"]
-MIN_NAME_LENGTH = 3
-ALLOWED_NAMES = {"i", "id", "x", "y", "_"}
+NAME_RULES = json.loads((ROOT / "name-rules.json").read_text(encoding="utf-8"))
 
 
 def new_name(node):
@@ -35,7 +35,8 @@ def find_problems(code):
     problems = []
     for node in ast.walk(tree):
         name = new_name(node)
-        if name and len(name) < MIN_NAME_LENGTH and name not in ALLOWED_NAMES:
+        too_short = name and len(name) < NAME_RULES["minLength"]
+        if too_short and name not in NAME_RULES["allowedShortNames"]:
             problems.append((node.lineno, f"the name '{name}' is too short; write it out"))
         if isinstance(node, ast.stmt) and lines[node.lineno - 1][: node.col_offset].strip():
             problems.append((node.lineno, "put this statement on its own line"))

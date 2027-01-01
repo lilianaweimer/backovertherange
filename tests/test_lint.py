@@ -8,15 +8,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import check_python  # needs the path above
 
 
 def check_javascript(code):
     command = ["npx", "eslint", "--stdin", "--stdin-filename", "site/snippet.js"]
-    result = subprocess.run(command, input=code, capture_output=True, text=True, cwd=ROOT)
+    result = subprocess.run(command, input=code, capture_output=True, text=True, cwd=check_python.ROOT)
     return result.returncode, result.stdout + result.stderr
 
 
@@ -78,6 +77,7 @@ class JavaScriptTest(unittest.TestCase):
               $("map").append(esc(event.x));
             }
             const moveTo = (x, y) => draw(x, y);
+            const _ = on(dx, dy);
         """
         exit_code, output = check_javascript(code)
         self.assertEqual(exit_code, 0, output)
@@ -132,6 +132,7 @@ for i, place in enumerate(places):
         place.y = 1
 for x, y in points:
     draw(x, y)
+on, dx, dy, _ = settings
 """
         self.assertEqual(find_python_problems(code), [])
 
