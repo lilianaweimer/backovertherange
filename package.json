@@ -1,13 +1,16 @@
 {
   "name": "backovertherange",
   "private": true,
-  "description": "Formatting tooling for the Back Over the Range site. The site itself is built by scripts/build.py.",
+  "description": "Formatting and checks for the Back Over the Range site. The site itself is built by scripts/build.py.",
   "scripts": {
     "dev": "python3 scripts/serve.py",
+    "lint": "eslint . && python3 scripts/check_python.py",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test": "python3 -m unittest discover tests"
   },
   "devDependencies": {
+    "eslint": "^10.17.0",
     "prettier": "^3.10.1"
   }
 }

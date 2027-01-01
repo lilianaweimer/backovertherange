@@ -1,5 +1,3 @@
-# Checks the data on every change. On the main branch it also builds and
-# publishes the site to GitHub Pages. You shouldn't need to edit this file.
 name: Check and publish
 
 on:
@@ -14,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,10 +32,14 @@ jobs:
           node-version: "20"
           cache: npm
       - run: npm ci
+      - name: Check names and braces
+        run: npm run lint
       - name: Check formatting
         run: npm run format:check
       - name: Check the data and build the site
         run: python scripts/build.py
+      - name: Run the tests
+        run: python -m unittest discover tests
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

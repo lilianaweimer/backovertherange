@@ -117,6 +117,36 @@ npm run format:check  # only report
 Long paragraphs, including transcribed quotes, are rewrapped at 100 columns; that only changes where
 the lines break in the file, not how the text reads on the site.
 
+## Names, braces, and tests
+
+Two more checks run on GitHub, and a failure in either stops the site from updating. Run them before
+opening a PR that changes code:
+
+```
+npm run lint  # names and braces
+npm test      # the tests in tests/
+```
+
+`npm run lint` fails on a name shorter than three letters (`p`, `el`), on JavaScript without braces,
+and on Python that puts two statements on one line, like an `if` and its body.
+[ESLint](https://eslint.org) checks the JavaScript, and `scripts/check_python.py` checks the Python.
+A failure names the file, line, and problem:
+
+```
+scripts/build.py:42: the name 'p' is too short; write it out
+```
+
+The check can't spot jargon or squashed-together words like `lerp`, so look for those when
+reviewing.
+
+A few short names are allowed, such as the loop counter `i` and the `$` helper in `site/app.js`. To
+allow another one that reads clearly on its own, add it to the list in `name-rules.json`, which both
+checks use:
+
+```json
+"allowedShortNames": ["i", "id", "on", "x", "y", "dx", "dy", "$", "_"]
+```
+
 ## Adding data
 
 **A new guide:** add a block to `data/guides.yml`. Give it a short id like `baedeker-1909`, then
@@ -339,6 +369,9 @@ Click the ✗, then **Details**, to read messages like:
 ```
 data/entries/wood-1889/sisson-ca.md: place 'sisson-ca' has no file. Create data/places/sisson-ca.md (copy templates/place.md).
 ```
+
+The same run checks names and braces and runs the tests (see
+[Names, braces, and tests](#names-braces-and-tests)), and those failures show up in the same place.
 
 If it passes (green ✓), the site updates in a minute or two.
 

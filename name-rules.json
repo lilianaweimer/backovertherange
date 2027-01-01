@@ -1,0 +1,4 @@
+{
+  "minLength": 3,
+  "allowedShortNames": ["i", "id", "on", "x", "y", "dx", "dy", "$", "_"]
+}
