@@ -1,22 +1,8 @@
 #!/usr/bin/env python3
-"""Check the data files and build the site.
+"""Check the data files and build the site into dist/.
 
-    python scripts/build.py           # check + build into dist/
-    python scripts/build.py --check   # check only, write nothing
-
-Reads:
-    data/site.yml         site-wide settings: tagline, marquee, contact, visitor counter
-    content/*.md          the About and Learn more pages
-    data/guides.yml
-    data/places/<place-id>.md                 (subfolders allowed, e.g. places/colorado/denver-co.md)
-    data/entries/<guide-id>/<place-id>.md     (subfolders allowed inside the guide's folder)
-    data/illustrations/<collection-id>.yml   (one per book or collection; items can be in several via also_in)
-Writes:
-    dist/                 a copy of site/ plus...
-    dist/data.json        every guide, place and entry, ready for the map
-
-Every problem is reported in plain words with the file it is in. If any
-problem is found, the script stops with an error so nothing broken goes live.
+    python3 scripts/build.py           # check + build into dist/
+    python3 scripts/build.py --check   # check only, write nothing
 """
 
 import datetime
@@ -32,15 +18,11 @@ from pathlib import Path
 import markdown
 import yaml
 
-ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
-SITE = ROOT / "site"
-DIST = ROOT / "dist"
-CONTENT = ROOT / "content"
+from paths import CONTENT, DATA, DIST, ROOT, SITE
+
 IMAGES = SITE / "images"
 
-# The fixed lists. Add a value here if you need a new one; the map colors
-# labels in site/app.js (STATUS_LABELS).
+# The README lists what else a new category or status needs.
 CATEGORIES = {"town", "depot", "natural-feature", "building", "resort", "mine", "route", "other"}
 STATUSES = {"extant", "thriving", "transformed", "renamed", "absorbed", "declined", "ghost-town", "gone", "unknown"}
 PRECISIONS = {"exact", "approximate", "unknown"}
@@ -48,7 +30,7 @@ COLLECTION_KINDS = {"book", "artist", "archive"}
 COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 ID_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-FRONTMATTER = re.compile(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", re.DOTALL)
+FIELDS_AND_TEXT_PATTERN = re.compile(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", re.DOTALL)
 
 problems = []
 
@@ -60,7 +42,7 @@ def problem(path, message):
 def read_markdown_file(path):
     """Return (fields, body) from a file with --- fields --- at the top."""
     text = path.read_text(encoding="utf-8")
-    match = FRONTMATTER.match(text)
+    match = FIELDS_AND_TEXT_PATTERN.match(text)
     if not match:
         problem(path, "the file must start with a line '---', then the fields, then another '---'.")
         return None, ""
@@ -155,29 +137,27 @@ def load_guides():
         if not isinstance(guide, dict):
             problem(path, f"guide #{i} is not in the expected format.")
             continue
-        gid = plain(guide.get("id"))
-        label = gid or f"guide #{i}"
-        if not ID_PATTERN.match(gid):
+        guide_id = plain(guide.get("id"))
+        label = guide_id or f"guide #{i}"
+        if not ID_PATTERN.match(guide_id):
             problem(path, f"{label}: id must be lowercase letters, numbers and dashes, e.g. wood-1889.")
             continue
-        if gid in guides:
-            problem(path, f"{gid}: this id is used twice.")
+        if guide_id in guides:
+            problem(path, f"{guide_id}: this id is used twice.")
         for field in ("title", "author", "year"):
             if not plain(guide.get(field)):
-                problem(path, f"{gid}: '{field}' is missing.")
-        # Any words you like, e.g. "Railroad guide" or "Route 66 guide". Guides with
-        # the same kind are grouped together, so spell it the same way each time.
+                problem(path, f"{guide_id}: '{field}' is missing.")
         kind = plain(guide.get("kind")) or "Other"
         color = plain(guide.get("color"))
         complete = guide.get("complete", False)
         if complete not in (True, False, None, ""):
-            problem(path, f"{gid}: 'complete' should be true (every page has been entered) or left out.")
+            problem(path, f"{guide_id}: 'complete' should be true (every page has been entered) or left out.")
             complete = False
         if color and not COLOR_PATTERN.match(color):
-            problem(path, f"{gid}: color '{color}' should look like #9C2A1F (a # and six letters or numbers).")
+            problem(path, f"{guide_id}: color '{color}' should look like #9C2A1F (a # and six letters or numbers).")
             color = ""
-        guides[gid] = {
-            "id": gid,
+        guides[guide_id] = {
+            "id": guide_id,
             "title": plain(guide.get("title")),
             "short_title": plain(guide.get("short_title")) or plain(guide.get("title")),
             "author": plain(guide.get("author")),
@@ -189,13 +169,11 @@ def load_guides():
             "kind": kind,
             "color": color,
             "covers": plain(guide.get("covers")),
-            # true once every page has been entered; until then Compare shows "—" rather than
-            # "Not in this guide" for places it hasn't reached.
             "complete": complete is True,
             "cover": check_image(path, guide.get("cover")),
             "summary_html": to_html(plain(guide.get("summary"))),
             "notes": plain(guide.get("notes")),
-            "read_more": read_more(path, guide.get("read_more"), f"{gid}: "),
+            "read_more": read_more(path, guide.get("read_more"), f"{guide_id}: "),
         }
     return guides
 
@@ -216,28 +194,27 @@ def load_photos(path, raw):
         if not isinstance(photo, dict) or not plain(photo.get("file")):
             problem(path, f"photo #{i} needs a 'file:' line, e.g. - file: tahoe-2018.jpg")
             continue
-        src = check_image(path, photo.get("file"))
-        if src:
-            photos.append({"src": src, "caption": plain(photo.get("caption"))})
+        image_path = check_image(path, photo.get("file"))
+        if image_path:
+            photos.append({"src": image_path, "caption": plain(photo.get("caption"))})
     return photos
 
 
 def load_places():
     places = {}
-    seen = {}  # place id -> file, to catch the same name used in two folders
-    # Subfolders are only for filing: the id is the file name, wherever the file sits.
+    seen = {}
     # Sorted by file name, so moving a file between folders doesn't change the order.
     for path in sorted((DATA / "places").rglob("*.md"), key=lambda file_path: (file_path.name, file_path)):
-        pid = path.stem
-        if not ID_PATTERN.match(pid):
+        place_id = path.stem
+        if not ID_PATTERN.match(place_id):
             problem(path, "file name must be lowercase letters, numbers and dashes, e.g. seattle-wa.md.")
             continue
-        if pid in seen:
-            problem(path, f"another place file has the same name: {seen[pid].relative_to(ROOT)}. "
+        if place_id in seen:
+            problem(path, f"another place file has the same name: {seen[place_id].relative_to(ROOT)}. "
                           "Each place file needs its own name, even in different folders. "
                           "Rename one (e.g. springfield-il.md and springfield-mo.md).")
             continue
-        seen[pid] = path
+        seen[place_id] = path
         fields, body = read_markdown_file(path)
         if fields is None:
             continue
@@ -260,16 +237,16 @@ def load_places():
         category = plain(fields.get("category")) or "other"
         if category not in CATEGORIES:
             problem(path, f"category '{category}' should be one of: {', '.join(sorted(CATEGORIES))}.")
-        # Left blank: not researched yet (the default). "unknown" means researched, but it couldn't be established.
+        # "unknown" means researched, but it couldn't be established.
         status = plain(fields.get("status")) or "not-researched"
         if status not in STATUSES | {"not-researched"}:
             problem(path, f"status '{status}' should be one of: {', '.join(sorted(STATUSES))}.")
-        places[pid] = {
-            "id": pid,
+        places[place_id] = {
+            "id": place_id,
             "name": name,
             "parent": parent,
-            "region": ", ".join(as_list(fields.get("region"))),  # for display
-            "regions": as_list(fields.get("region")),  # one or more, e.g. [Montana, North Dakota]
+            "region": ", ".join(as_list(fields.get("region"))),
+            "regions": as_list(fields.get("region")),
             "lat": lat,
             "lon": lon,
             "precision": precision,
@@ -332,26 +309,25 @@ def problems_for(path):
     return any(problem.startswith(f"{path.relative_to(ROOT)}:") for problem in problems)
 
 
-PREVIEW_WORDS = 60  # a long passage without an excerpt: shows about this many words, then folds
+PREVIEW_WORDS = 60  # about how much of a long passage shows before it folds
 SENTENCE_END = re.compile(r"(?:(?<=[.!?])|(?<=[.!?][\"”’)]))\s+")
 
 
 def auto_excerpt(body):
-    """The preview of a long passage: whole sentences up to about PREVIEW_WORDS words from its
-    first paragraph. Returns '' when the passage is short enough to show in full."""
+    """Whole sentences from the first paragraph, or '' when the passage is short enough to show in full."""
     if len(body.split()) <= PREVIEW_WORDS * 1.5:
         return ""
-    first = re.split(r"\n\s*\n", body.strip())[0]
-    first = " ".join(first.split())  # rejoin the wrapped lines
-    out, words = [], 0
-    for sentence in SENTENCE_END.split(first):
+    first_paragraph = re.split(r"\n\s*\n", body.strip())[0]
+    first_paragraph = " ".join(first_paragraph.split())
+    shown, words = [], 0
+    for sentence in SENTENCE_END.split(first_paragraph):
         word_count = len(sentence.split())
         # Stop before going over, unless that would leave a very short preview.
-        if out and words + word_count > PREVIEW_WORDS and (words >= PREVIEW_WORDS / 2 or words + word_count > PREVIEW_WORDS * 1.5):
+        if shown and words + word_count > PREVIEW_WORDS and (words >= PREVIEW_WORDS / 2 or words + word_count > PREVIEW_WORDS * 1.5):
             break
-        out.append(sentence)
+        shown.append(sentence)
         words += word_count
-    text = " ".join(out)
+    text = " ".join(shown)
     if len(text.split()) > PREVIEW_WORDS * 1.5:  # one very long sentence: cut it mid-way
         text = " ".join(text.split()[:PREVIEW_WORDS]) + "…"
     return text
@@ -364,30 +340,28 @@ def first_page(page):
 
 def load_entries(guides, places):
     count = 0
-    entries_dir = DATA / "entries"
+    entries_folder = DATA / "entries"
     # Sorted by guide folder, then file name, so filing into subfolders doesn't change the order.
-    by_guide_then_name = lambda path: (path.relative_to(entries_dir).parts[0], path.name, path)
-    for path in sorted(entries_dir.rglob("*.md"), key=by_guide_then_name):
+    by_guide_then_name = lambda path: (path.relative_to(entries_folder).parts[0], path.name, path)
+    for path in sorted(entries_folder.rglob("*.md"), key=by_guide_then_name):
         fields, body = read_markdown_file(path)
         if fields is None:
             continue
-        # The guide is the first folder under data/entries/. Any folders below that are
-        # only for filing, e.g. data/entries/wood-1889/colorado/denver-co.md.
-        parts = path.relative_to(entries_dir).parts
+        parts = path.relative_to(entries_folder).parts
         folder = parts[0] if len(parts) > 1 else ""
-        gid = plain(fields.get("guide")) or folder
-        pid = plain(fields.get("place")) or path.stem
-        if not gid:
+        guide_id = plain(fields.get("guide")) or folder
+        place_id = plain(fields.get("place")) or path.stem
+        if not guide_id:
             problem(path, "this file should sit in its guide's folder, e.g. data/entries/wood-1889/.")
             continue
-        if gid not in guides:
-            problem(path, f"guide '{gid}' is not in data/guides.yml.")
+        if guide_id not in guides:
+            problem(path, f"guide '{guide_id}' is not in data/guides.yml.")
             continue
-        if folder != gid:
-            problem(path, f"this file says guide '{gid}' but sits in the folder '{folder or 'entries'}'. "
-                          f"Move it into data/entries/{gid}/.")
-        if pid not in places:
-            problem(path, f"place '{pid}' has no file. Create data/places/{pid}.md (copy templates/place.md).")
+        if folder != guide_id:
+            problem(path, f"this file says guide '{guide_id}' but sits in the folder '{folder or 'entries'}'. "
+                          f"Move it into data/entries/{guide_id}/.")
+        if place_id not in places:
+            problem(path, f"place '{place_id}' has no file. Create data/places/{place_id}.md (copy templates/place.md).")
             continue
         if not plain(fields.get("page")):
             problem(path, "'page' is missing.")
@@ -399,19 +373,16 @@ def load_entries(guides, places):
             problem(path, "'facts' should be a list, one line per line of the box, each starting with '  - '. "
                           "Wrap a line in quotes if it has a ': ' in it.")
             facts = []
-        # No quote, picture or facts box: the guide only mentions the place by name.
         mention = not body and not illustration and not facts
         excerpt = plain(fields.get("excerpt"))
         quote_html = to_html(body)
         if excerpt:
             excerpt_html = to_html(excerpt)
         else:
-            # No excerpt written: a long passage shows its first few sentences and folds away
-            # the rest; a short one shows in full.
             excerpt_html = to_html(auto_excerpt(body)) if body else ""
-        places[pid]["entries"].append({
-            "guide": gid,
-            "name_in_guide": plain(fields.get("name_in_guide")) or places[pid]["name"],
+        places[place_id]["entries"].append({
+            "guide": guide_id,
+            "name_in_guide": plain(fields.get("name_in_guide")) or places[place_id]["name"],
             "page": plain(fields.get("page")),
             "section": plain(fields.get("section")),
             "summary": plain(fields.get("summary")),
@@ -420,18 +391,17 @@ def load_entries(guides, places):
             "illustration": illustration,
             "image": check_image(path, fields.get("image")) if fields.get("image") else "",
             "facts": [plain(fact) for fact in facts if plain(fact)],
-            "added": date_added(path),  # for the NEW! badge
+            "added": date_added(path),
             "mention": mention,
         })
         count += 1
     return count
 
 
-SNIPPET = 200  # characters of plain text kept on the map for popups and Compare
+SNIPPET_LENGTH = 200  # characters
 
 
 def text_of(fragment):
-    """Plain text from an HTML fragment, for snippets."""
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment or ""))).strip()
 
 
@@ -445,63 +415,61 @@ def split_out_details(places):
             place_details["entries"].append({"quote_html": quote_html, "excerpt_html": excerpt_html})
             entry["has_text"] = bool(quote_html)
             text = text_of(excerpt_html or quote_html)
-            entry["snippet"] = text if len(text) <= SNIPPET else text[:SNIPPET].rsplit(" ", 1)[0]
+            entry["snippet"] = text if len(text) <= SNIPPET_LENGTH else text[:SNIPPET_LENGTH].rsplit(" ", 1)[0]
         details[place["id"]] = place_details
     return details
 
 
-MAX_IMAGE = 1600  # pixels on the long side; bigger photos and scans are shrunk in the published copy
-THUMB_SIZE = 720  # pixels on the long side for the small copies used in grids, cards and map popups
-THUMB_CACHE = ROOT / ".cache" / "thumbs"  # finished thumbnails are kept here so rebuilds are quick
+MAX_IMAGE_SIZE = 1600  # pixels on the long side
+THUMBNAIL_SIZE = 720  # pixels on the long side
+THUMBNAIL_CACHE = ROOT / ".cache" / "thumbs"
 
 
 def make_thumbnails(collections):
-    """Write a small copy of every illustration (and collection cover) to dist/images/thumbs/,
-    and record it as 'thumb' next to 'src'. Grids and popups use the thumb; the full picture
-    is a click away. Without Pillow, or for small pictures, the thumb is just the original."""
+    """Without Pillow, or for small pictures, the thumb is just the original."""
     try:
         from PIL import Image, ImageOps
     except ImportError:
         print("Note: Pillow isn't installed, so grids use the full-size images.")
         Image = None
 
-    def thumb_for(src):
-        if not src:
+    def thumbnail_for(image_path):
+        if not image_path:
             return ""
         if Image is None:
-            return src
-        relative = Path(src[len("images/"):])  # src is "images/<folder>/<file>"
+            return image_path
+        relative = Path(image_path[len("images/"):])
         source = IMAGES / relative
-        cached = THUMB_CACHE / relative.with_suffix(".webp")
-        target_rel = "images/thumbs/" + str(relative.with_suffix(".webp"))
+        cached = THUMBNAIL_CACHE / relative.with_suffix(".webp")
+        thumbnail_path = "images/thumbs/" + str(relative.with_suffix(".webp"))
         try:
             if not cached.is_file() or cached.stat().st_mtime < source.stat().st_mtime:
                 with Image.open(source) as image:
-                    if max(image.size) <= THUMB_SIZE:
-                        return src  # already small; no point making a copy
+                    if max(image.size) <= THUMBNAIL_SIZE:
+                        return image_path
                     image = ImageOps.exif_transpose(image)
-                    image.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.LANCZOS)
+                    image.thumbnail((THUMBNAIL_SIZE, THUMBNAIL_SIZE), Image.LANCZOS)
                     cached.parent.mkdir(parents=True, exist_ok=True)
                     image.convert("RGB").save(cached, "WEBP", quality=72, method=6)
-            published = DIST / target_rel
+            published = DIST / thumbnail_path
             published.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(cached, published)
-            return target_rel
+            return thumbnail_path
         except OSError as error:
             print(f"Note: couldn't make a thumbnail of {source.name}: {error}")
-            return src
+            return image_path
 
-    made = 0
+    thumbnail_count = 0
     for collection in collections:
-        collection["cover_thumb"] = thumb_for(collection["cover"])
-        made += collection["cover_thumb"] != collection["cover"]
+        collection["cover_thumb"] = thumbnail_for(collection["cover"])
+        thumbnail_count += collection["cover_thumb"] != collection["cover"]
         for item in collection["items"]:
             if item["home"] != collection["id"]:
-                continue  # gathered from another collection; the same dict is already done
-            item["thumb"] = thumb_for(item["src"])
-            made += item["thumb"] != item["src"]
-    if made:
-        print(f"Thumbnails ready for {made} image(s) (up to {THUMB_SIZE}px, in images/thumbs/).")
+                continue  # the same dict is handled in its home collection
+            item["thumb"] = thumbnail_for(item["src"])
+            thumbnail_count += item["thumb"] != item["src"]
+    if thumbnail_count:
+        print(f"Thumbnails ready for {thumbnail_count} image(s) (up to {THUMBNAIL_SIZE}px, in images/thumbs/).")
 
 
 def resize_images(folder):
@@ -517,11 +485,11 @@ def resize_images(folder):
             continue
         try:
             with Image.open(path) as image:
-                if max(image.size) <= MAX_IMAGE:
+                if max(image.size) <= MAX_IMAGE_SIZE:
                     continue
                 before = path.stat().st_size
                 image = ImageOps.exif_transpose(image)  # phone photos store their rotation separately
-                image.thumbnail((MAX_IMAGE, MAX_IMAGE), Image.LANCZOS)
+                image.thumbnail((MAX_IMAGE_SIZE, MAX_IMAGE_SIZE), Image.LANCZOS)
                 if path.suffix.lower() == ".png":
                     image.save(path, optimize=True)
                 else:
@@ -530,11 +498,10 @@ def resize_images(folder):
         except OSError as error:
             print(f"Note: couldn't resize {path.name}: {error}")
     if shrunk:
-        print(f"Shrank {len(shrunk)} image(s) wider or taller than {MAX_IMAGE}px: " + ", ".join(shrunk))
+        print(f"Shrank {len(shrunk)} image(s) wider or taller than {MAX_IMAGE_SIZE}px: " + ", ".join(shrunk))
 
 
-# Groups of name: words lines in data/site.yml, and the names each group needs. The words
-# themselves live only in site.yml, so they are edited in one place.
+# The names each group in data/site.yml needs. The words themselves live only there.
 SITE_WORDS = {
     "gallery": ["place_heading", "collection_heading", "hint", "from_book"],
     "minimap": ["big_map_link", "label"],
@@ -595,9 +562,9 @@ def load_site_settings():
 def date_added(path):
     """When this file was first committed (YYYY-MM-DD), or '' if git can't tell."""
     try:
-        out = subprocess.run(["git", "log", "--diff-filter=A", "--follow", "--format=%cs", "--", str(path)],
-                             cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-        return out[-1] if out else ""
+        dates = subprocess.run(["git", "log", "--diff-filter=A", "--follow", "--format=%cs", "--", str(path)],
+                               cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        return dates[-1] if dates else ""
     except (OSError, subprocess.CalledProcessError):
         return ""
 
@@ -605,26 +572,22 @@ def date_added(path):
 def last_updated():
     """Date of the latest commit, or today if git isn't available."""
     try:
-        out = subprocess.run(["git", "log", "-1", "--format=%cs"], cwd=ROOT,
-                             capture_output=True, text=True, check=True).stdout.strip()
-        if out:
-            return out
+        date = subprocess.run(["git", "log", "-1", "--format=%cs"], cwd=ROOT,
+                              capture_output=True, text=True, check=True).stdout.strip()
+        if date:
+            return date
     except (OSError, subprocess.CalledProcessError):
         pass
     return datetime.date.today().isoformat()
 
 
 def load_illustrations(guides, places):
-    """One file per collection. An item is listed once, in its home file (usually its book's),
-    and can be gathered into other collections with also_in: [karst, moran].
-    An item can list the names signed on it (signed: [Karst, Moran]) and the firms stamped on it
-    (stamped: [A. H. Pugh Printing Co.]). A collection with gathers: {signed: [Karst]} picks up every
-    item signed Karst on its own, with no also_in needed."""
+    """Each item is listed once, in its home file; also_in and gathers add it to other collections."""
     collections = []
     folder = DATA / "illustrations"
     for path in sorted(folder.glob("*.yml")) if folder.exists() else []:
-        cid = path.stem
-        if not ID_PATTERN.match(cid):
+        collection_id = path.stem
+        if not ID_PATTERN.match(collection_id):
             problem(path, "file name must be lowercase letters, numbers and dashes, e.g. karst.yml.")
             continue
         try:
@@ -636,7 +599,6 @@ def load_illustrations(guides, places):
             continue
         if not plain(raw.get("title")):
             problem(path, "'title' is missing.")
-        # A book's file can name its guide once at the top instead of on every item.
         default_guide = plain(raw.get("guide"))
         if default_guide and default_guide not in guides:
             problem(path, f"guide '{default_guide}' is not in data/guides.yml.")
@@ -647,14 +609,12 @@ def load_illustrations(guides, places):
             gathers = {}
         if raw.get("artist") is not None:
             problem(path, "'artist:' at the top was replaced by gathers:, e.g. gathers: {signed: [Karst]}.")
-        # kind: book (one guide's plates), artist (one engraver's work), archive (a library's holding).
         kind = plain(raw.get("kind")) or ("book" if default_guide else "artist" if gathers else "archive")
         if kind not in COLLECTION_KINDS:
             problem(path, f"'kind' should be one of {', '.join(sorted(COLLECTION_KINDS))}, not '{kind}'.")
             kind = "archive"
         if raw.get("holding") is not None:
             problem(path, "'holding:' was renamed 'source:' (one line on where the pictures come from).")
-        # source: one line on where the pictures come from. A book's is filled in from the guide.
         source = plain(raw.get("source"))
         if not source and kind == "book" and default_guide:
             guide = guides[default_guide]
@@ -664,29 +624,29 @@ def load_illustrations(guides, places):
             if not isinstance(item, dict) or not plain(item.get("title")):
                 problem(path, f"item #{i} needs at least a 'title:'.")
                 continue
-            gid, pid = plain(item.get("guide")) or default_guide, plain(item.get("place"))
-            if gid and gid not in guides:
-                problem(path, f"item '{plain(item.get('title'))}': guide '{gid}' is not in data/guides.yml.")
-                gid = ""
+            guide_id, place_id = plain(item.get("guide")) or default_guide, plain(item.get("place"))
+            if guide_id and guide_id not in guides:
+                problem(path, f"item '{plain(item.get('title'))}': guide '{guide_id}' is not in data/guides.yml.")
+                guide_id = ""
             if "artist" in item:
                 problem(path, f"item '{plain(item.get('title'))}': use signed: instead of artist:.")
-            if pid and pid not in places:
-                problem(path, f"item '{plain(item.get('title'))}': place '{pid}' has no file in data/places/.")
-                pid = ""
+            if place_id and place_id not in places:
+                problem(path, f"item '{plain(item.get('title'))}': place '{place_id}' has no file in data/places/.")
+                place_id = ""
             items.append({
                 "title": plain(item.get("title")),
                 "src": check_image(path, item.get("file")),
-                "guide": gid,
+                "guide": guide_id,
                 "page": plain(item.get("page")),
-                "place": pid,
+                "place": place_id,
                 "material": plain(item.get("material")),
-                "signed": dedupe(as_list(item.get("signed"))),
+                "signed": without_repeats(as_list(item.get("signed"))),
                 "stamped": as_list(item.get("stamped")),
-                "home": cid,
-                "also_in": [collection_id for collection_id in as_list(item.get("also_in")) if collection_id != cid],
+                "home": collection_id,
+                "also_in": [other_id for other_id in as_list(item.get("also_in")) if other_id != collection_id],
             })
         collections.append({
-            "id": cid,
+            "id": collection_id,
             "title": plain(raw.get("title")),
             "kind": kind,
             "source": source,
@@ -699,20 +659,17 @@ def load_illustrations(guides, places):
             "_path": path,
         })
 
-    # Gather tagged items into the other collections they name, after that collection's own items.
-    by_id = {collection["id"]: collection for collection in collections}
+    collections_by_id = {collection["id"]: collection for collection in collections}
     for collection in collections:
         for item in [item for item in collection["items"] if item["home"] == collection["id"]]:
             for other in item["also_in"]:
-                if other not in by_id:
+                if other not in collections_by_id:
                     problem(collection["_path"], f"item '{item['title']}': also_in '{other}' has no file in data/illustrations/ "
                                         f"(make data/illustrations/{other}.yml, or check the spelling).")
                     continue
-                if not any(existing is item for existing in by_id[other]["items"]):
-                    by_id[other]["items"].append(item)
+                if not any(existing is item for existing in collections_by_id[other]["items"]):
+                    collections_by_id[other]["items"].append(item)
 
-    # Collections that gather by name pick up every item signed or stamped with one of their names.
-    # "H.H." and "H. H." count as the same name; so do "Karst" and "KARST".
     home_items = [item for collection in collections for item in collection["items"] if item["home"] == collection["id"]]
     for collection in collections:
         for key, names in collection["gathers"].items():
@@ -721,7 +678,6 @@ def load_illustrations(guides, places):
                 if any(name_key(name) in wanted for name in item[key]) and not any(existing is item for existing in collection["items"]):
                     collection["items"].append(item)
 
-    # Each name on an item links to the collection that gathers it, when there is one.
     gathered_by = {(key, name_key(name)): collection["id"] for collection in collections for key, names in collection["gathers"].items() for name in names}
     for item in home_items:
         for key in ("signed", "stamped"):
@@ -736,28 +692,25 @@ def name_key(name):
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
-def dedupe(names):
-    out = []
+def without_repeats(names):
+    kept_names = []
     for name in names:
-        if name_key(name) not in {name_key(kept) for kept in out}:
-            out.append(name)
-    return out
+        if name_key(name) not in {name_key(kept) for kept in kept_names}:
+            kept_names.append(name)
+    return kept_names
 
 
 def guide_list_markdown(guides):
-    """The list of guides for {{guides}} on the Learn more page, from data/guides.yml."""
     lines = []
     for guide in sorted(guides.values(), key=lambda guide: (guide["author"].split()[-1:], guide["year"])):
         parts = guide["author"].split()
         name = f"{parts[-1]}, {' '.join(parts[:-1])}" if len(parts) > 1 else guide["author"]
-        pub = ", ".join(part for part in (guide["publisher"], guide["year"]) if part)
-        lines.append(f"- {name}. [*{guide['short_title']}*](#/guide/{guide['id']}). {pub}.")
+        publication = ", ".join(part for part in (guide["publisher"], guide["year"]) if part)
+        lines.append(f"- {name}. [*{guide['short_title']}*](#/guide/{guide['id']}). {publication}.")
     return "\n".join(lines)
 
 
 def load_pages(site, guides):
-    """The About and Learn more pages.
-    {{contact_email}} becomes the address in data/site.yml; {{guides}} becomes a list of every guide."""
     pages = {}
     for name in ("about", "learn-more"):
         path = CONTENT / f"{name}.md"
@@ -776,7 +729,7 @@ def main():
     site = load_site_settings()
     guides = load_guides()
     places = load_places()
-    n_entries = load_entries(guides, places)
+    entry_count = load_entries(guides, places)
     collections = load_illustrations(guides, places)
     pages = load_pages(site, guides)
 
@@ -792,7 +745,7 @@ def main():
 
     unused = [place["id"] for place in places.values() if not place["entries"]]
     mentions = sum(1 for place in places.values() if place["entries"] and all(entry["mention"] for entry in place["entries"]))
-    print(f"All good: {len(guides)} guides, {len(places)} places, {n_entries} entries.")
+    print(f"All good: {len(guides)} guides, {len(places)} places, {entry_count} entries.")
     if unused:
         print(f"Note: {len(unused)} place(s) have no guide entries yet, so the map hides them unless "
               f"'Include places with no guide entries' is ticked: {', '.join(unused)}")
@@ -806,7 +759,7 @@ def main():
         shutil.rmtree(DIST)
     shutil.copytree(SITE, DIST)
     make_thumbnails(collections)
-    out = {
+    site_data = {
         "built": datetime.date.today().isoformat(),
         "updated": last_updated(),
         "site": site,
@@ -815,15 +768,14 @@ def main():
         "illustrations": collections,
         "pages": pages,
     }
-    # The map only needs names, points and a short snippet, so the long text (the guides'
-    # passages and today's notes) goes into one small file per place, fetched when its page opens.
-    details = split_out_details(out["places"])
-    out["version"] = hashlib.sha1(json.dumps(details, sort_keys=True).encode()).hexdigest()[:10]
+    # Long text goes in one small file per place, so the map loads quickly.
+    details = split_out_details(site_data["places"])
+    site_data["version"] = hashlib.sha1(json.dumps(details, sort_keys=True).encode()).hexdigest()[:10]
     (DIST / "places").mkdir()
-    for pid, place_details in details.items():
-        place_details["version"] = out["version"]  # the page checks this matches the map data it already has
-        (DIST / "places" / f"{pid}.json").write_text(json.dumps(place_details, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (DIST / "data.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    for place_id, place_details in details.items():
+        place_details["version"] = site_data["version"]  # the page checks it matches data.json
+        (DIST / "places" / f"{place_id}.json").write_text(json.dumps(place_details, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (DIST / "data.json").write_text(json.dumps(site_data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     resize_images(DIST / "images")
     print(f"Built the site into {DIST.relative_to(ROOT)}/")
 

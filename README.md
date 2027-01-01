@@ -1,7 +1,7 @@
 # Back Over the Range
 
 A map of what old, public-domain travel guides said about places, set beside what those places are
-like now. Live at **backovertherange.com** (once the domain is connected; see below).
+like now. Live at [backovertherange.com](https://backovertherange.com).
 
 Every entry is typed in by hand. This repository holds the data as small text files; a script checks
 them and builds the map, and GitHub publishes it automatically.
@@ -27,6 +27,11 @@ site/
 templates/
   place.md                         copy these to start a new file
   entry.md
+scripts/
+  build.py                         checks the data and builds the site
+  serve.py                         previews the site on your own computer
+  paths.py                         the folder locations both scripts use
+CLAUDE.md                          the rules for changing the code, for people and AI helpers
 ```
 
 A place can have entries from many guides. Denver, for example, can have
@@ -42,7 +47,7 @@ All the text on the site lives in plain files, so you never need to touch the HT
 - **About and Learn more:** `content/about.md` and `content/learn-more.md`. `{{guides}}` on Learn
   more becomes a list of every guide in `data/guides.yml`. Markdown; each `## Heading` becomes a
   section with its own link (`#/about/contact` jumps to the Contact section).
-- **A guide's page:** `summary`, `kind`, `covers` and `color` in `data/guides.yml`. `color` is that
+- **A guide's page:** `summary`, `kind`, `covers`, and `color` in `data/guides.yml`. `color` is that
   guide's map marker color. Places in more than one guide are grey.
 - **The words around picture galleries** (on place pages and collection pages): `gallery` in
   `data/site.yml`. `{book}` becomes the book's title, in italics, when every picture in the gallery
@@ -106,8 +111,9 @@ All the text on the site lives in plain files, so you never need to touch the HT
 
 ## Formatting
 
-[Prettier](https://prettier.io) keeps the HTML, CSS, JavaScript, YAML and Markdown consistently
-formatted, and the GitHub check fails if a file isn't. It needs Node; run `npm install` once, then:
+[Prettier](https://prettier.io) keeps the HTML, CSS, JavaScript, YAML, and Markdown consistently
+formatted, and the GitHub check fails if a file isn't. It needs Node 20 or newer; run `npm ci` once,
+then:
 
 ```
 npm run format        # fix everything
@@ -120,7 +126,10 @@ the lines break in the file, not how the text reads on the site.
 ## Adding data
 
 **A new guide:** add a block to `data/guides.yml`. Give it a short id like `baedeker-1909`, then
-make a folder `data/entries/baedeker-1909/`.
+make a folder `data/entries/baedeker-1909/`. `title`, `author`, and `year` are required. The
+comments at the top of the file explain most of the other lines, and the blocks already there show
+the rest. Put `color` in quotes (`color: "#4B5632"`); without them the color is dropped and nothing
+warns you. `notes` isn't shown on the site, but anyone can read it in this repository.
 
 **A guide's cover:** upload a photo of the cover to `site/images/` (shrink it first, see "Image
 sizes" below), then add a `cover:` line to that guide's block with the file name:
@@ -141,13 +150,16 @@ doesn't match a file in `site/images/`.
 place's id. Use lowercase and dashes, and add the state so ids stay unique: `sisson-ca`, `lucin-ut`,
 `denver-co`.
 
+- `name`: today's name. The name the guide used goes in the entry's `name_in_guide`.
+- `former_names` (optional): older names, shown on the place's page and found by the map search:
+  `former_names: [Sisson, Strawberry Valley]`.
 - `lat` / `lon`: where possible, use the official point from the USGS
   [Geographic Names Information System (GNIS)](https://edits.nationalmap.gov/apps/gaz-domestic/public/search/names),
   so a big place like "San Francisco" is always the same spot. Search the name, open the result, and
   copy its latitude and longitude in decimal degrees. If the place isn't in GNIS, right-click the
   spot in [OpenStreetMap](https://www.openstreetmap.org) instead and set `precision: approximate` if
   you're unsure. West of Greenwich is negative.
-- `region`: the state or province. For a river, trail or range that crosses several, use a list:
+- `region`: the state or province. For a river, trail, or range that crosses several, use a list:
   `region: [Montana, North Dakota, South Dakota]`. It then shows under each one in Compare.
 - `parent` (optional): for a place inside another, like Golden Gate Park in San Francisco, the id of
   the place it's in: `parent: san-francisco-ca`. It gets its own marker and page, is listed under
@@ -155,8 +167,8 @@ place's id. Use lowercase and dashes, and add the state so ids stay unique: `sis
   about just that spot; keep the general intro in the parent's entry). Sub-places can nest. If you
   can't pin one down, leave `lat`/`lon` empty and it uses the parent's point, marked approximate.
 - `visited` (optional): if you've been there yourself. Write `yes` when you don't know when, or as
-  much of the date as you know: `2018`, `2018-07` or `2018-07-10`. Shown as "Visited", "Visited
-  2018", "Visited July 2018" or "Visited July 10, 2018". Leave it blank if you haven't been.
+  much of the date as you know: `2018`, `2018-07`, or `2018-07-10`. Shown as "Visited", "Visited
+  2018", "Visited July 2018", or "Visited July 10, 2018". Leave it blank if you haven't been.
 - `coords_source`: where the coordinates came from, e.g. `USGS GNIS 1659136` (the GNIS feature ID)
   or `OpenStreetMap`. Shown on the place page.
 - `precision`: `exact`, `approximate` (shown with a dashed outline), or `unknown`.
@@ -165,11 +177,14 @@ place's id. Use lowercase and dashes, and add the state so ids stay unique: `sis
   `gone`, or `unknown`. `unknown` means you looked and couldn't find out. Use `extant` when the
   place is still there and that's all you know (e.g. Pikes Peak), without saying whether it's
   thriving or changed.
+- `status_summary` (optional): one line beside the status, e.g. `Renamed Mount Shasta in 1922.`
 - `status_source` (optional): where the status comes from, e.g. `USGS GNIS: historical`. Shown as
   "Source: …" under the status.
 - `category`: `town`, `depot`, `natural-feature`, `building`, `resort`, `mine`, `route`, or `other`.
   Each category has an icon, shown inside the place's map marker, in lists, and on the "Kind of
   place" filter buttons (see [Category icons](#category-icons)).
+- `tags` (optional): themes, such as `tags: [water, rail]`. They show on the place's page and fill
+  the "Theme" menus on the map, the Places page, and Compare.
 - `photos` (optional): your own photos. Upload them to `site/images/`, then list them:
   `photos: [{file: tahoe-2018.jpg, caption: "South shore, July 2018"}]`.
 - `read_more` (optional): related books or articles, shown as "Read more" on the place's page. One
@@ -192,7 +207,7 @@ a new paragraph; two spaces at the end of a line make a line break.
   file with the same `place:`, e.g. `denver-co.md` and `denver-co-p17.md`. The place page shows one
   section per guide, with the passages in page order.
 - **Places the guide only names** ("…Aspen, Leadville and Gunnison…"): an entry with `guide`,
-  `place`, `name_in_guide` and `page` and no quote. The place page says "Mentioned by name only",
+  `place`, `name_in_guide`, and `page`, and no quote. The place page says "Mentioned by name only",
   plus your `summary:` if you add a few words of context. Places with no entry at all stay off the
   map unless "Include places with no guide entries yet" is ticked.
 - **Transcribing:** word for word, with the book's own spelling and punctuation, and no [sic].
@@ -201,7 +216,8 @@ a new paragraph; two spaces at the end of a line make a line break.
 - **Long passages:** anything over about 90 words shows its first few sentences (about 60 words),
   with a "Read the full passage" button. To choose the opening lines yourself, add
   `excerpt: "The lines to show first."`. The map popup uses `summary`, then `excerpt`, then the
-  start of the passage, taking the oldest guide's entry when a place has several.
+  start of the passage. When a place has several entries, it takes the oldest guide's, skipping any
+  that only name the place.
 - **Places only shown in an engraving:** leave the text empty and add
   `illustration: "Cathedral Spires, Garden of the Gods"`, plus `image: cathedral-spires.jpg` once
   the scan is in `site/images/`.
@@ -225,7 +241,7 @@ a new paragraph; two spaces at the end of a line make a line break.
 guide: [Squoosh](https://squoosh.app), about 1600px on the long side, JPEG quality about 75). As a
 safety net, the build also shrinks any JPEG or PNG bigger than 1600px in the published site; the
 copy in `site/images/` is left as it is. The build also makes a small copy (720px) of every
-illustration for grids, cards and map popups, so a page of engravings stays quick; clicking one
+illustration for grids, cards, and map popups, so a page of engravings stays quick; clicking one
 opens the full picture. Those copies are cached in `.cache/thumbs/` (not committed).
 
 **Filing into folders (optional):** once there are lots of files, you can sort places and entries
@@ -261,9 +277,9 @@ To move a file on github.com, open it, click the pencil, and type the folder in 
 (`colorado/` then the name); GitHub makes the folder for you. Moving a file keeps its "added" date.
 
 **Illustrations:** each collection is a `.yml` file in `data/illustrations/`. A collection is one of
-three kinds: `book` (one guide's plates), `artist` (one engraver's work, from any book) or `archive`
-(a library's holding). Each book gets its own file named after the guide id (e.g. `wood-1889.yml`),
-and every engraving is listed **once**, in its book's file.
+three kinds: `book` (one guide's plates), `artist` (one engraver's work, from any book), or
+`archive` (a library's holding). Each book gets its own file named after the guide id (e.g.
+`wood-1889.yml`), and every engraving is listed **once**, in its book's file.
 
 Write the names signed on a plate under `signed:` and the firms stamped on it under `stamped:`, as
 many as it has. A collection that names them under `gathers:` (like `karst.yml`) then picks up every
@@ -299,20 +315,23 @@ items: []
 
 - `signed:` and `stamped:` take one name (`signed: Karst`) or a list (`signed: [Karst, Moran]`). Put
   a name that has a comma in quotes, or it is read as two names.
-- `gathers:` takes `signed:`, `stamped:` or both. A collection for H.H. would be a new file,
-  `hh.yml`, with `kind: artist` and `gathers: {signed: [H.H.]}`.
+- `gathers:` takes `signed:`, `stamped:`, or both. A collection for H.H. would be a new file,
+  `hh.yml`, with a `title:`, `kind: artist`, and `gathers: {signed: [H.H.]}`.
 - `also_in: [some-collection]` still works for a hand-picked group that no name ties together. It
   must name an existing file in `data/illustrations/`, or the check fails.
 - `kind:` picks the group on the Illustrations page. `source:` is one line on where the pictures
   come from, shown under the title (e.g.
   `Denver Public Library, Western History Collection, WH1337`); a `book` collection fills it in from
   the guide, so leave it out there.
+- `material:` on an engraving (e.g. `wood`) and `dates:` at the top of a collection's file (e.g.
+  `1880s`) are optional. `material:` shows in the caption, and `dates:` under the collection's
+  title.
 - `place:` is optional. With it, the illustration also shows on that place's page and in its map
   popup (once, however many collections it's in). Without it (a frontispiece, a vignette), it shows
   only on its collections' pages.
 - `page:` can be a number (`53`, `xii`) or a word (`frontispiece`, `facing p. 40`), shown as
   written.
-- Images can be `.jpg`, `.png` or `.webp`, in `site/images/` or a subfolder of it.
+- Images can be `.jpg`, `.png`, or `.webp`, in `site/images/` or a subfolder of it.
 - Clicking a picture opens it large, with the arrows stepping through the others on that page. Each
   one gets its own link, made from its file name
   (`#/illustrations/wood-1889?view=garden-of-the-gods`), so renaming an image file changes its link.
@@ -332,9 +351,10 @@ and **Commit changes**. Or work in any text editor and push.
 
 ## The automatic check
 
-Every time you save a change, GitHub runs `scripts/build.py`. If something is off, the run fails
-(you'll see a red ✗ next to the commit, and GitHub emails you) and the live site stays as it was.
-Click the ✗, then **Details**, to read messages like:
+Every time you save a change, GitHub checks the formatting (`npm run format:check`) and then runs
+`scripts/build.py`. If something is off, the run fails (you'll see a red ✗ next to the commit, and
+GitHub emails you) and the live site stays as it was. Click the ✗, then **Details**, to read
+messages like:
 
 ```
 data/entries/wood-1889/sisson-ca.md: place 'sisson-ca' has no file. Create data/places/sisson-ca.md (copy templates/place.md).
@@ -344,19 +364,38 @@ If it passes (green ✓), the site updates in a minute or two.
 
 ## Previewing on your own computer (optional)
 
-You need Python 3. Type `python3`, not `python` (on a Mac, `python` can be the old Python 2).
+You need Python 3.9 to 3.13. (The pinned Pillow and PyYAML versions have no ready-made packages for
+3.14.) Type `python3`, not `python` (on a Mac, `python` can be the old Python 2). To see which
+version is installed, run `python3 --version`. If it says 3.14 or newer, install 3.13 from
+[python.org](https://www.python.org/downloads/) and type `python3.13` in place of `python3` in the
+first line below.
+
+The first time, from the repository's folder:
 
 ```
+python3 -m venv ~/.venvs/backovertherange
+source ~/.venvs/backovertherange/bin/activate
 python3 -m pip install -r requirements.txt
+```
+
+The first two lines make a private Python setup outside the repository. Some Macs refuse
+`pip install` without one ("externally-managed-environment"). After that, in each new Terminal
+window, again from the repository's folder:
+
+```
+source ~/.venvs/backovertherange/bin/activate
 python3 scripts/serve.py
 ```
 
 Then open http://localhost:8000. The script builds the site, serves it, and rebuilds whenever you
-save a file under `data/`, `content/` or `site/`; reload the browser to see the change
-(`npm run dev` does the same). To build once without serving, run `python3 scripts/build.py`, or
-`python3 scripts/build.py --check` to check the data without writing anything.
+save a file under `data/`, `content/`, or `site/`; reload the browser to see the change
+(`npm run dev` does the same). The other commands need that `source` line first too. To build once
+without serving, run `python3 scripts/build.py`, or `python3 scripts/build.py --check` to check the
+data without writing anything.
 
 ## Publishing: one-time setup
+
+This is done, and the site is live. The steps are here for checking the settings or redoing them.
 
 1. In this repository on GitHub: **Settings → Pages → Build and deployment → Source: GitHub
    Actions**. After the next push, the site is live at
@@ -385,7 +424,8 @@ See GitHub's guide to
 
 ## Visitor counter
 
-The footer shows "You are visitor no. 001234" once a counter code is set, plus a "Last updated" date
+This is set up, with the code `coronata`. The steps are here for redoing it with another code. The
+footer shows "You are visitor no. 001234" when a counter code is set, plus a "Last updated" date
 that comes from the latest change in this repository.
 
 1. Sign up at [goatcounter.com](https://www.goatcounter.com) (free for personal sites, no cookies)
@@ -401,15 +441,17 @@ Leave it empty and the counter stays hidden.
   `#` picks what to show (`#/place/lake-tahoe-ca`, `#/guide/wood-1889`, `#/compare`, `#/about`). The
   map is [Leaflet](https://leafletjs.com) on OpenStreetMap tiles; no accounts or keys.
 - `scripts/build.py` reads `data/`, checks everything, and writes a copy of `site/` to `dist/` with
-  the data. `dist/data.json` holds what the map and lists need (names, points, page numbers and a
+  the data. `dist/data.json` holds what the map and lists need (names, points, page numbers, and a
   short snippet of each passage); the full passages and today's notes go in one small file per
   place, `dist/places/<place-id>.json`, which a place's page loads when it opens. That keeps the map
   quick with thousands of entries. The build also shrinks published images over 1600px.
 - `.github/workflows/site.yml` runs the build and publishes `dist/` to GitHub Pages.
 
-To add a status or category, add it to the lists at the top of `scripts/build.py`, give a status a
-label in `site/app.js` (`STATUS_LABELS`), and give a category an icon (below). Kinds of book need no
-setup: write any `kind:` in `data/guides.yml` and the site groups by it.
+To add a status or category, add it to the lists at the top of `scripts/build.py`. Give a status a
+label in `site/app.js` (`STATUS_LABELS`), and add it to one of the counts under "These places today"
+in `comparePage()`, or Compare leaves it out of them. Its badge color is `.status-<name>` in
+`site/style.css`. Give a category an icon (below). Kinds of book need no setup: write any `kind:` in
+`data/guides.yml` and the site groups by it.
 
 ### Category icons
 
@@ -499,7 +541,8 @@ pictures from one book has no Book menu, and the Signed menu appears once some p
 
 To add a menu, put its words in `list_menus` in `data/site.yml` (and its name in the `list_menus`
 list in `SITE_WORDS` in `scripts/build.py`), add one entry to the list given to `listControls()`,
-then use its choice to filter:
+then use its choice to filter. For example, a menu of the firms stamped on the plates (it appears
+once the pictures name two or more firms):
 
 ```yaml
 # data/site.yml, under list_menus:
@@ -507,13 +550,23 @@ stamped: Stamped
 ```
 
 ```js
-// site/app.js, in collectionGallery()
+// site/app.js, in collectionGallery(). First, above the list of menus:
+const stampers = [...new Set(items.flatMap((item) => item.stamped.map((credit) => credit.name)))];
+
+// Then in the list, just before sortMenu(...):
 { name: "stamped", label: words.stamped, choices: [["", words.anyone], ...stampers.map((name) => [name, name])] },
+
+// The choices come back in the same order as the menus, so add it in the same spot:
+const [book, signed, shows, stamped, sort] = menus.map((menu) => chosen(params, menu));
+
+// And with the other .filter lines:
+.filter((item) => !stamped || item.stamped.some((credit) => credit.name === stamped))
 ```
 
 ## Finding more guides
 
-US works published in 1930 or earlier are in the public domain. Good places to look:
+US works enter the public domain on January 1, 96 years after the year they were published: 1930 and
+earlier in 2026, 1931 and earlier in 2027, and so on. Good places to look:
 [Internet Archive](https://archive.org), [HathiTrust](https://www.hathitrust.org), and the
 [Library of Congress](https://www.loc.gov). Record the scan's link in `scan_url` in `guides.yml` so
 visitors can read the original. For an Internet Archive scan, each passage links straight to its
